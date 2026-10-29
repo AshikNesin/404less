@@ -1,5 +1,7 @@
 // Notification adapters: Slack webhook, Pushover, email (Resend).
 // All behind one interface so channels stay swappable (self-hosters can pick).
+import { LOGO_PNG_BASE64 } from './logo';
+
 export type ChannelType = 'slack' | 'pushover' | 'email';
 export type ChannelConfig = { url?: string; token?: string; user?: string; to?: string };
 
@@ -57,6 +59,12 @@ export async function sendToChannel(
       user: config.user,
       title: digest.title.slice(0, 250),
       message: digest.text.slice(0, 1024),
+      // Brand every push with the 404less logo.
+      monospace: '0',
+      url_title: '404less dashboard',
+      attachment_base64: LOGO_PNG_BASE64,
+      attachment_type: 'image/png',
+      attachment_filename: '404less-logo.png',
     });
     const res = await fetch('https://api.pushover.net/1/messages.json', {
       method: 'POST',
