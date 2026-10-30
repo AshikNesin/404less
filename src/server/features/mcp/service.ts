@@ -24,11 +24,17 @@ const iso = (t: number | null | undefined) => (t ? new Date(t).toISOString() : n
 export async function listBrokenLinks(env: Env, teamId: string, args: {
   site: string; status?: string; since?: string; limit?: number;
 }) {
+  // The schema marks `site` required, but enforce it here too: agents send
+  // partial args, and 'unknown site "undefined"' is a misleading answer.
+  if (typeof args.site !== 'string' || !args.site.trim()) return { error: 'missing required argument "site" (site id, domain, or name)' };
   const st = await resolveSite(env, teamId, args.site);
-  if (!st) return { error: `unknown site "${args.site}"` };
+  if (!st) return { error: `unknown site "${args.site}" — pass a site id, domain, or name from list_sites` };
   const limit = Math.min(args.limit ?? 50, 200);
   const status: LinkStatus | 'all' = (LINK_STATUSES as readonly string[]).includes(args.status ?? '') ? (args.status as LinkStatus) : args.status === 'all' ? 'all' : 'open';
+  // An unparseable `since` must not silently widen the filter: the agent
+  // asked for data after a point in time and deserves to know it was wrong.
   const sinceMs = args.since ? Date.parse(args.since) : NaN;
+  if (args.since && Number.isNaN(sinceMs)) return { error: `invalid "since" "${args.since}" — use an ISO 8601 timestamp` };
 
   let sql = `SELECT url, status, source, hits, http_status, title, first_seen, last_seen, suggested_url, suggested_title
              FROM broken_links WHERE website_id = ?`;

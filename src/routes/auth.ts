@@ -29,16 +29,23 @@ auth.post('/magic', async (c) => {
 
   const mailer = getMailer(c.env);
   if (mailer) {
-    await mailer.send({
-      to: normalized,
-      subject: 'Your 404less sign-in link',
-      html: `<div style="font-family:system-ui,sans-serif;color:#1b1e27;max-width:480px">
-        <p style="font-size:15px">Click the button to sign in to 404less. The link expires in 15 minutes.</p>
-        <p><a href="${link}" style="display:inline-block;background:#1f1f23;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600">Sign in to 404less</a></p>
-        <p style="font-size:12px;color:#6b7280">Or paste this link into your browser:<br>${link}</p>
-        <p style="font-size:12px;color:#6b7280">If you didn’t request this, you can ignore this email.</p></div>`,
-      text: `Sign in to 404less: ${link}\nThe link expires in 15 minutes.`,
-    });
+    try {
+      await mailer.send({
+        to: normalized,
+        subject: 'Your 404less sign-in link',
+        html: `<div style="font-family:system-ui,sans-serif;color:#1b1e27;max-width:480px">
+          <p style="font-size:15px">Click the button to sign in to 404less. The link expires in 15 minutes.</p>
+          <p><a href="${link}" style="display:inline-block;background:#1f1f23;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600">Sign in to 404less</a></p>
+          <p style="font-size:12px;color:#6b7280">Or paste this link into your browser:<br>${link}</p>
+          <p style="font-size:12px;color:#6b7280">If you didn’t request this, you can ignore this email.</p></div>`,
+        text: `Sign in to 404less: ${link}\nThe link expires in 15 minutes.`,
+      });
+    } catch (err) {
+      // This is the product's first API call — a bare 500 here reads as
+      // "broken product" instead of "email provider hiccup, try again".
+      console.error('magic-link send failed', normalized, err);
+      return c.json({ error: 'Could not send the email right now. Please try again in a moment.' }, 502);
+    }
     return c.json({ ok: true, emailed: true });
   }
   // Dev mode (no RESEND_API_KEY): return the link so you can test locally.

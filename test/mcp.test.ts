@@ -164,3 +164,15 @@ test('mcp: cross-team isolation (key from other team sees no docu.test)', async 
   const inner = JSON.parse(body.result.content[0].text);
   expect(inner.sites.map((s: any) => s.domain)).not.toContain('docu.test');
 });
+
+test('mcp: missing site and invalid since give precise errors', async () => {
+  const missing = await parse(await rpc('tools/call', { name: 'list_broken_links', arguments: {} }));
+  const mInner = JSON.parse(missing.result.content[0].text);
+  expect(mInner.error).toMatch(/missing required argument "site"/);
+
+  const bad = await parse(await rpc('tools/call', {
+    name: 'list_broken_links', arguments: { site: 'docu.test', since: 'yesterday-ish' },
+  }));
+  const bInner = JSON.parse(bad.result.content[0].text);
+  expect(bInner.error).toMatch(/invalid "since"/);
+});
