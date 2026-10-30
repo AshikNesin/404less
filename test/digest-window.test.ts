@@ -50,3 +50,27 @@ test('alarm is armed from digest_minutes', async () => {
   expect(minutesAway).toBeGreaterThan(118);
   expect(minutesAway).toBeLessThan(121);
 });
+
+test('paused alerts keep events buffered, not deleted', async () => {
+  await env.DB.prepare('UPDATE websites SET notify_enabled = 0 WHERE id = ?').bind(siteId).run();
+  const ns = env as any;
+  const stub = ns.DIGEST.get(ns.DIGEST.idFromName(siteId));
+  await stub.fetch('https://digest/flush', { method: 'POST' });
+  const t = await SELF.fetch('http://localhost/api/track', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ siteKey, url: 'https://dw.test/paused-a' }),
+  });
+  expect(t.status).toBe(200);
+  // wait for waitUntil to deliver the event to the DO
+  let buffered = 0;
+  for (let i = 0; i < 100; i++) {
+    await new Promise((r) => setTimeout(r, 50));
+    await stub.fetch('https://digest/flush', { method: 'POST' });
+    buffered = ((await (await stub.fetch('https://digest/buffer')).json()) as any).events;
+    if (buffered) break;
+  }
+  expect(buffered).toBeGreaterThan(0);
+  // and the flush while paused must not have deleted them
+  const after = ((await (await stub.fetch('https://digest/buffer')).json()) as any).events;
+  expect(after).toBe(buffered);
+});

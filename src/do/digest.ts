@@ -40,6 +40,9 @@ export class DigestDO extends DurableObject<Env> {
     if (url.pathname === '/alarm' && req.method === 'GET') {
       return Response.json({ alarm: await this.ctx.storage.getAlarm() });
     }
+    if (url.pathname === '/buffer' && req.method === 'GET') {
+      return Response.json({ events: [...(await this.ctx.storage.list<BufferedEvent>({ prefix: 'e:' })).keys()].length });
+    }
     return new Response('not found', { status: 404 });
   }
 
@@ -60,15 +63,19 @@ export class DigestDO extends DurableObject<Env> {
     const siteId = this.ctx.id.name;
     if (!siteId) return;
 
-    const entries = await this.ctx.storage.list<BufferedEvent>({ prefix: 'e:' });
-    const rows = [...entries.values()];
-    if (!rows.length) return;
-    await this.ctx.storage.delete([...entries.keys()]);
-
     const site = await this.env.DB.prepare(
       'SELECT id, name, notify_enabled, digest_minutes, team_id FROM websites WHERE id = ?',
     ).bind(siteId).first<{ id: string; name: string; notify_enabled: number; digest_minutes: number; team_id: string }>();
-    if (!site || !site.notify_enabled) return;
+    if (!site) return;
+
+    const entries = await this.ctx.storage.list<BufferedEvent>({ prefix: 'e:' });
+    const rows = [...entries.values()];
+    // Drop the buffer only after knowing alerts are deliverable: with alerts
+    // paused there is no digest to send, so keep the events buffered for when
+    // notifications come back on (bounded by the 500/hr ingest rate limit).
+    if (!rows.length) return;
+    if (!site.notify_enabled) return;
+    await this.ctx.storage.delete([...entries.keys()]);
 
     const byUrl = new Map<string, DigestGroup>();
     for (const r of rows) {
