@@ -144,7 +144,9 @@ export async function listLinks(env: Env, siteId: string, q: ListQuery) {
   if (q.status !== 'all') { where.push('bl.status = ?'); binds.push(q.status); }
   if (q.source === 'visitor') where.push("bl.source IN ('visitor','both')");
   if (q.source === 'crawler') where.push("bl.source IN ('crawler','both')");
-  if (q.q) { where.push('instr(lower(bl.url), ?) > 0'); binds.push(q.q.toLowerCase()); }
+  // Search matches path/URL and the stored title; the full absolute URL is
+  // stored, so typing the site's own domain would otherwise match every row.
+  if (q.q) { where.push("(instr(lower(bl.url), ?) > 0 OR instr(lower(coalesce(bl.title, '')), ?) > 0)"); binds.push(q.q.toLowerCase(), q.q.toLowerCase()); }
   const order = q.sort === 'hits' ? 'bl.hits DESC, bl.last_seen DESC'
     : q.sort === 'first_seen' ? 'bl.first_seen DESC' : 'bl.last_seen DESC';
   const w = where.join(' AND ');

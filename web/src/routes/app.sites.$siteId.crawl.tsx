@@ -172,11 +172,13 @@ function KnownPages({ siteId, domain }: { siteId: string; domain: string }) {
   const toast = useToast();
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
+  const [limit, setLimit] = useState(12);
   const [sitemapUrl, setSitemapUrl] = useState('');
   useEffect(() => { const t = setTimeout(() => setDebounced(q), 300); return () => clearTimeout(t); }, [q]);
+  useEffect(() => { setLimit(12); }, [debounced]);
   const known = useQuery({
-    queryKey: ['known-urls', siteId, debounced],
-    queryFn: () => api<{ knownUrls: KnownUrl[]; stats: KnownUrlStats }>(`/api/sites/${siteId}/known-urls?limit=12${debounced ? `&q=${encodeURIComponent(debounced)}` : ''}`),
+    queryKey: ['known-urls', siteId, debounced, limit],
+    queryFn: () => api<{ knownUrls: KnownUrl[]; stats: KnownUrlStats }>(`/api/sites/${siteId}/known-urls?limit=${limit}${debounced ? `&q=${encodeURIComponent(debounced)}` : ''}`),
     placeholderData: (p) => p,
     // titles arrive in the background after an import; keep the list live until they do
     refetchInterval: (query) => (query.state.data?.knownUrls.some((k) => !k.title && !k.title_checked_at) ? 10_000 : false),
@@ -211,10 +213,12 @@ function KnownPages({ siteId, domain }: { siteId: string; domain: string }) {
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search known pages…" className="pl-8" aria-label="Search known pages" />
+          {q && <button type="button" aria-label="Clear search" onClick={() => { setQ(''); setDebounced(''); }} className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>}
         </div>
         {known.isPending ? (
           <TableSkeleton rows={4} cols={2} />
         ) : known.data && known.data.knownUrls.length > 0 ? (
+          <>
           <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
             {known.data.knownUrls.map((k) => (
               <li key={k.url} className="flex items-center gap-3 px-3 py-1.5">
@@ -226,6 +230,13 @@ function KnownPages({ siteId, domain }: { siteId: string; domain: string }) {
               </li>
             ))}
           </ul>
+          {stats && stats.total > known.data.knownUrls.length && (
+            <Button variant="ghost" size="sm" className="w-full" disabled={known.isFetching}
+              onClick={() => setLimit((n) => Math.min(n + 36, 500))}>
+              Show more · {compact(stats.total - known.data.knownUrls.length)} of {compact(stats.total)} hidden
+            </Button>
+          )}
+          </>
         ) : (
           <EmptyState size="sm" variant="plain" kind={debounced ? 'filtered' : 'no-data'} title={debounced ? 'No matches' : 'Nothing indexed yet'}
             description={debounced ? `No known pages match “${debounced}”.` : 'Import your sitemap above, or run a crawl — it starts from the homepage.'} />

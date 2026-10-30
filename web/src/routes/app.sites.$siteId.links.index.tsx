@@ -3,7 +3,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { CircleCheck, Download, EyeOff, Search, Undo2 } from 'lucide-react';
+import { CircleCheck, Download, EyeOff, Search, Undo2, X } from 'lucide-react';
 import { compact, fullTime, plural, relTime } from '../lib/format';
 import type { LinkStatus } from '../lib/types';
 import { Button } from '../components/ui/button';
@@ -82,7 +82,8 @@ function LinksPage() {
           actions={<>
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search URLs…" className="w-56 pl-8" aria-label="Search URLs" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search URLs or titles…" className="w-56 pl-8" aria-label="Search URLs or titles" />
+              {q && <button type="button" aria-label="Clear search" onClick={() => setQ('')} className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>}
             </div>
             <Select value={search.source ?? ''} onChange={(e) => update({ source: (e.target.value || undefined) as LinksSearch['source'] })} aria-label="Detected by">
               <option value="">All sources</option>

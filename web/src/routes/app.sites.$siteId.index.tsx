@@ -161,11 +161,17 @@ function OverviewPage() {
             ) : (
               <ul className="-mx-4 divide-y divide-border">
                 {o.recent.map((e) => (
-                  <li key={e.id} className="flex items-center gap-3 px-4 py-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[0.8125rem]" title={e.url}>{pathOf(e.url)}</div>
+                  <li key={e.id} className="group flex items-center gap-3 px-4 py-2">
+                    <Link
+                      to="/app/sites/$siteId/links"
+                      params={{ siteId: site.id }}
+                      search={{ status: 'all', sort: 'hits', page: 1, q: pathOf(e.url) }}
+                      className="min-w-0 flex-1 rounded-sm underline-offset-2 hover:underline"
+                      title={`Filter broken links by ${e.url}`}
+                    >
+                      <div className="truncate text-[0.8125rem]">{pathOf(e.url)}</div>
                       <div className="text-meta truncate">{e.referrer ? <>from {hostOf(e.referrer)}</> : 'direct / unknown referrer'}</div>
-                    </div>
+                    </Link>
                     <span className="text-meta shrink-0" title={fullTime(e.ts)}>{relTime(e.ts)}</span>
                   </li>
                 ))}

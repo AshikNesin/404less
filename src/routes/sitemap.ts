@@ -137,13 +137,15 @@ sitemap.get('/sites/:id/known-urls', async (c) => {
     : await c.env.DB.prepare(
         'SELECT url, title, title_checked_at, source, added_at FROM known_urls WHERE website_id = ? ORDER BY added_at DESC LIMIT ?',
       ).bind(site.site.id, limit).all();
+  const where = q ? 'WHERE website_id = ? AND (instr(lower(url), ?) > 0 OR instr(lower(coalesce(title, \'\')), ?) > 0)' : 'WHERE website_id = ?';
   const stats = await c.env.DB.prepare(
     `SELECT COUNT(*) AS total,
             SUM(CASE WHEN source = 'crawl' THEN 1 ELSE 0 END) AS crawled,
             SUM(CASE WHEN source = 'sitemap' THEN 1 ELSE 0 END) AS from_sitemap,
             SUM(CASE WHEN title IS NOT NULL THEN 1 ELSE 0 END) AS titled,
             MAX(added_at) AS last_added
-     FROM known_urls WHERE website_id = ?`,
-  ).bind(site.site.id).first<{ total: number; crawled: number; from_sitemap: number; titled: number; last_added: number | null }>();
+     FROM known_urls ${where}`,
+  ).bind(...(q ? [site.site.id, q, q] : [site.site.id]))
+    .first<{ total: number; crawled: number; from_sitemap: number; titled: number; last_added: number | null }>();
   return c.json({ knownUrls: rows.results, stats });
 });
