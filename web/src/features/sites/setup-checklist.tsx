@@ -89,14 +89,16 @@ export function SetupChecklist({ site, overview }: { site: Site; overview: Overv
 }
 
 function StepBody({ step, site }: { step: string; site: Site }) {
-  if (step === 'install') return <InstallStep site={site} />;
-  if (step === 'index') return <IndexStep site={site} />;
-  return <AlertsStep />;
+  return (
+    <div className="step-body border-t border-border bg-foreground/[0.015] px-3 py-3.5">
+      {step === 'install' ? <InstallStep site={site} /> : step === 'index' ? <IndexStep site={site} /> : <AlertsStep />}
+    </div>
+  );
 }
 
 function InstallStep({ site }: { site: Site }) {
   return (
-    <div className="space-y-3 border-t border-border bg-foreground/[0.015] px-3 py-3.5">
+    <div className="space-y-3">
       <InstallSnippet siteKey={site.site_key} domain={site.domain} compact />
       <div className="flex flex-wrap items-center gap-2">
         <a href={`https://${site.domain}/404less-verify-${Date.now()}`} target="_blank" rel="noreferrer">
@@ -113,7 +115,7 @@ function InstallStep({ site }: { site: Site }) {
 
 function IndexStep({ site }: { site: Site }) {
   return (
-    <div className="space-y-2.5 border-t border-border bg-foreground/[0.015] px-3 py-3.5">
+    <div className="space-y-3">
       <p className="text-[0.8125rem] text-foreground/80">Give the suggestion engine your pages once. Either works; both is best.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Link to="/app/sites/$siteId/crawl" params={{ siteId: site.id }}>
@@ -127,7 +129,7 @@ function IndexStep({ site }: { site: Site }) {
 
 function AlertsStep() {
   return (
-    <div className="space-y-2.5 border-t border-border bg-foreground/[0.015] px-3 py-3.5">
+    <div className="space-y-3">
       <p className="text-[0.8125rem] text-foreground/80">One digest per window per site — a bad deploy is one message, not hundreds.</p>
       <Link to="/app/settings/channels"><Button variant="outline" size="sm"><Globe /> Add a channel</Button></Link>
     </div>

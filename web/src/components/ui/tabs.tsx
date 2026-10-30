@@ -3,6 +3,7 @@
 // table shows, with optional counts.
 import { createLink } from '@tanstack/react-router';
 import type { ComponentProps } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/utils';
 
 export function NavTabs({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
@@ -34,20 +35,35 @@ export function SegmentedTabs<T extends string>({ value, onChange, items, classN
   items: { value: T; label: string; count?: number }[];
   className?: string;
 }) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const i = items.findIndex((it) => it.value === value);
+    const el = i >= 0 ? refs.current[i] : null;
+    if (el) setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
+  }, [value, items]);
   return (
-    <div role="tablist" className={cn('inline-flex h-8 items-center gap-0.5 rounded-lg bg-foreground/[0.06] p-[3px]', className)}>
-      {items.map((it) => {
+    <div role="tablist" className={cn('relative inline-flex h-8 items-center gap-0.5 rounded-lg bg-foreground/[0.06] p-[3px]', className)}>
+      {indicator && (
+        <span
+          aria-hidden
+          className="absolute top-[3px] bottom-[3px] rounded-md bg-card shadow-xs transition-[left,width] duration-200 ease-out"
+          style={{ left: indicator.left, width: indicator.width }}
+        />
+      )}
+      {items.map((it, i) => {
         const active = it.value === value;
         return (
           <button
             key={it.value}
+            ref={(el) => { refs.current[i] = el; }}
             role="tab"
             type="button"
             aria-selected={active}
             onClick={() => onChange(it.value)}
             className={cn(
-              'inline-flex h-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors',
-              active ? 'bg-card text-foreground shadow-xs' : 'text-foreground/60 hover:text-foreground',
+              'relative z-10 inline-flex h-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors',
+              active ? 'text-foreground' : 'text-foreground/60 hover:text-foreground',
             )}
           >
             {it.label}

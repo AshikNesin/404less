@@ -13,12 +13,12 @@ export function Switch({ checked, onCheckedChange, label, disabled }: {
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        'relative inline-flex h-[18px] w-8 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        'relative inline-flex h-[18px] w-8 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 active:scale-95',
         checked ? 'bg-primary' : 'bg-foreground/20',
       )}
     >
       <span className={cn(
-        'inline-block size-3.5 rounded-full bg-white shadow-sm transition-transform',
+        'inline-block size-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out',
         checked ? 'translate-x-[15px]' : 'translate-x-[3px]',
       )} />
     </button>

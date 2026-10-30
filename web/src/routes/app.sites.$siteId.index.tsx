@@ -47,7 +47,7 @@ function OverviewPage() {
   const trend14 = o.series.slice(-14).map((d) => d.hits);
 
   return (
-    <Page>
+    <Page className="stagger-in">
       <PageHeader
         eyebrow="Your site"
         title={<>

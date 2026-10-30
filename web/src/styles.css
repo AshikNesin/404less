@@ -10,6 +10,10 @@
    ============================================================ */
 
 @theme inline {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-spin: spin 0.7s linear infinite;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -179,11 +183,60 @@ body {
 
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
 }
 @utility animate-fade-up {
-  animation: fade-up 0.18s ease-out;
+  animation: fade-up 0.2s var(--ease-out);
 }
+
+/* Entrances (mount-time) and exits (state class) for popovers and toasts.
+   Transitions — not keyframes — so rapid re-triggering retargets smoothly. */
+.enter-pop {
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+.enter-rise {
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+@starting-style {
+  .enter-pop { opacity: 0; transform: scale(0.97); }
+  .enter-rise { opacity: 0; transform: translateY(8px); }
+}
+.menu-closing {
+  opacity: 0;
+  transform: scale(0.98);
+}
+.toast-leaving {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+/* Setup checklist: the expanded step body opens like an accordion — height
+   is animatable here because no transform equivalent exists. */
+.step-body {
+  animation: step-open 220ms var(--ease-out);
+}
+@keyframes step-open {
+  from { opacity: 0; grid-template-rows: 0fr; }
+}
+.step-body { display: grid; grid-template-rows: 1fr; }
+.step-body > * { overflow: hidden; min-height: 0; }
+
+/* First screen after sign-in: the card arrives once, gently. */
+.enter-card {
+  animation: card-in 320ms var(--ease-out);
+}
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+}
+
+/* Dashboard regions arrive in a short stagger so the page composes instead
+   of flashing in at once. Decorative only — never delays interaction. */
+.stagger-in > * {
+  animation: fade-up 240ms var(--ease-out) backwards;
+}
+.stagger-in > *:nth-child(2) { animation-delay: 40ms; }
+.stagger-in > *:nth-child(3) { animation-delay: 80ms; }
+.stagger-in > *:nth-child(4) { animation-delay: 120ms; }
+.stagger-in > *:nth-child(n+5) { animation-delay: 150ms; }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

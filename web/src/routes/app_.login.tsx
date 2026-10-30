@@ -56,7 +56,7 @@ function LoginPage() {
         <a href="/" className="link inline-flex items-center gap-1 text-[0.8125rem]"><ArrowLeft className="size-3.5" /> Back to 404less.com</a>
       </header>
       <main className="flex flex-1 items-center justify-center px-5 py-10">
-        <div className="w-full max-w-sm space-y-6">
+        <div className="enter-card w-full max-w-sm space-y-6">
           <div>
             <h1 className="text-page-title">Sign in</h1>
             <p className="text-caption mt-1">We’ll email you a link. No password to remember.</p>

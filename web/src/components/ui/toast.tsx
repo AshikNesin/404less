@@ -1,9 +1,11 @@
 // Toast — non-blocking feedback. Renders bottom-right; auto-dismisses.
-import { createContext, useCallback, useContext, useState } from 'react';
+// Enters and exits through the bottom edge (the same path both ways), via CSS
+// transitions so a rapid burst retargets instead of restarting.
+import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { CircleCheck, TriangleAlert, Info, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-type Toast = { id: number; kind: 'success' | 'error' | 'info'; message: string };
+type Toast = { id: number; kind: 'success' | 'error' | 'info'; message: string; leaving?: boolean };
 const ToastCtx = createContext<(kind: Toast['kind'], message: string) => void>(() => {});
 
 export function useToast() {
@@ -12,7 +14,13 @@ export function useToast() {
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+  const dismissed = useRef(new Set<number>());
+  const dismiss = useCallback((id: number) => {
+    if (dismissed.current.has(id)) return;
+    dismissed.current.add(id);
+    setToasts((all) => all.map((x) => (x.id === id ? { ...x, leaving: true } : x)));
+    setTimeout(() => setToasts((all) => all.filter((x) => x.id !== id)), 200);
+  }, []);
   const push = useCallback((kind: Toast['kind'], message: string) => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t.slice(-3), { id, kind, message }]);
@@ -27,7 +35,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={t.id}
             className={cn(
-              'animate-fade-up pointer-events-auto flex items-start gap-2.5 rounded-lg border border-border bg-popover px-3.5 py-2.5 text-[0.8125rem] text-popover-foreground shadow-lg',
+              'enter-rise pointer-events-auto flex items-start gap-2.5 rounded-lg border border-border bg-popover px-3.5 py-2.5 text-[0.8125rem] text-popover-foreground shadow-lg',
+              t.leaving && 'toast-leaving',
             )}
           >
             {t.kind === 'success' && <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />}
