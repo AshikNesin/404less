@@ -81,6 +81,16 @@ api.post('/teams', async (c) => {
 
 api.get('/sites', async (c) => c.json({ sites: await listSitesForUser(c.env, c.get('userId')) }));
 
+// Ingest events refused by the per-site rate limit this hour — a spike flattens
+// the chart at exactly 500/hr and otherwise looks like real traffic.
+api.get('/sites/:id/rate-usage', async (c) => {
+  const found = await siteForUser(c.env, c.req.param('id'), c.get('userId'));
+  if ('error' in found) return c.json({ error: found.error }, found.status as 403 | 404);
+  const rl = c.env.RATELIMIT.get(c.env.RATELIMIT.idFromName(found.site.id));
+  const usage = await rl.fetch(`https://ratelimit/${found.site.id}/usage`);
+  return c.json(await usage.json<{ refused: number; limit: number }>());
+});
+
 api.post('/sites', async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 100) : '';
@@ -94,7 +104,7 @@ api.post('/sites', async (c) => {
   const team = body?.teamId ? teams.find((t) => t.id === body.teamId)
     : bearerTeam ? teams.find((t) => t.id === bearerTeam) ?? teams[0]
     : teams[0];
-  if (!team) return c.json({ error: 'not a team member' }, 403);
+  if (!team) return c.json({ error: body?.teamId ? 'team not found' : 'not a team member' }, 403);
   if (team.role === 'viewer') return c.json({ error: 'viewers cannot create sites' }, 403);
 
   // site quota (protects self-hoster free-tier limits; default 5)

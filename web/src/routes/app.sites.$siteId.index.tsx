@@ -27,6 +27,11 @@ function OverviewPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const overview = useQuery(overviewQuery(site.id));
+  const rate = useQuery({
+    queryKey: ['rate-usage', site.id],
+    queryFn: () => api<{ refused: number; limit: number }>(`/api/sites/${site.id}/rate-usage`),
+    refetchInterval: 60_000,
+  });
   const crawlNow = useMutation({
     mutationFn: () => api(`/api/sites/${site.id}/crawl`, json({})),
     onSuccess: () => {
@@ -93,6 +98,11 @@ function OverviewPage() {
         <CardHeader>
           <CardTitle>404 hits per day</CardTitle>
           <CardDescription>Last 30 days, UTC. Visitor hits reported by the snippet.</CardDescription>
+          {rate.data && rate.data.refused > 0 && (
+            <CardDescription className="text-warning-foreground">
+              Ingest hit the {rate.data.limit}/hour rate limit this hour — {rate.data.refused} events not recorded.
+            </CardDescription>
+          )}
           <CardAction className="sm:text-right">
             <div className="text-metric">{compact(total30)}</div>
             <div className="text-meta">{dayLabel(o.series[0].day)} – {dayLabel(o.series[o.series.length - 1].day)}</div>
