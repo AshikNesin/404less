@@ -82,8 +82,9 @@ test('PATCH validates status codes', async () => {
     body: JSON.stringify({ ignore_status_codes: [404, 9999] }),
   });
   const body = await r.json() as any;
-  // invalid entries rejected -> falls back to current value ([]), request still succeeds
-  expect(body.site.ignore_status_codes).toEqual([]);
+  // invalid entries are rejected with a 400, not silently ignored
+  expect(r.status).toBe(400);
+  expect(body.error).toMatch(/ignore_status_codes/);
 });
 
 test('PATCH requires membership', async () => {

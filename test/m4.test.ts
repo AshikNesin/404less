@@ -180,3 +180,24 @@ test('POST /crawl starts a crawl (auth + role checked)', async () => {
   expect(r2.status).toBe(200);
   expect((await r2.json() as any).started).toBe(true);
 });
+
+test('non-numeric ?limit= falls back to default instead of 500', async () => {
+  const r = await SELF.fetch('http://localhost/api/auth/start');
+  // grab a session the same way other suites do
+  const magic = await SELF.fetch('http://localhost/auth/magic', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'limits@example.com' }),
+  });
+  const { devLink } = await magic.json();
+  const v = await SELF.fetch(devLink, { redirect: 'manual' });
+  const cookie = (v.headers.get('set-cookie') ?? '').split(';')[0];
+  const h = { 'Content-Type': 'application/json', cookie };
+  const team = await (await SELF.fetch('http://localhost/api/teams', { method: 'POST', headers: h, body: JSON.stringify({ name: 'L' }) })).json() as any;
+  const site = await (await SELF.fetch('http://localhost/api/sites', {
+    method: 'POST', headers: h, body: JSON.stringify({ name: 'L', domain: 'limits.test' }),
+  })).json() as any;
+  for (const path of ['crawl-report?limit=abc', 'events?limit=abc', 'events.csv?limit=abc', 'known-urls?limit=abc']) {
+    const res = await SELF.fetch(`http://localhost/api/sites/${site.site.id}/${path}`, { headers: { cookie } });
+    expect([path, res.status]).toEqual([path, 200]);
+  }
+});

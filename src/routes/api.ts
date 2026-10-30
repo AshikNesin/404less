@@ -107,13 +107,17 @@ api.patch('/sites/:id', async (c) => {
   const site = found.site;
   const body = await c.req.json().catch(() => ({}));
 
-  const codes = (v: unknown, fallback: string): string =>
-    Array.isArray(v) && v.every((x) => Number.isInteger(x) && x >= 100 && x <= 599) ? JSON.stringify([...new Set(v)].slice(0, 50)) : fallback;
-  const patterns = (v: unknown, fallback: string): string =>
+  // Invalid values are rejected, not silently ignored — an agent PATCHing
+  // ignore_status_codes or exclude_patterns must learn it didn't land.
+  const codes = (v: unknown): string | null =>
+    Array.isArray(v) && v.every((x) => Number.isInteger(x) && x >= 100 && x <= 599) ? JSON.stringify([...new Set(v)].slice(0, 50)) : null;
+  const patterns = (v: unknown): string | null =>
     Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim() && x.length <= 200)
-      ? JSON.stringify([...new Set(v.map((x: string) => x.trim()))].slice(0, 100)) : fallback;
-  const ignore = body.ignore_status_codes !== undefined ? codes(body.ignore_status_codes, site.ignore_status_codes) : site.ignore_status_codes;
-  const excl = body.exclude_patterns !== undefined ? patterns(body.exclude_patterns, site.exclude_patterns) : site.exclude_patterns;
+      ? JSON.stringify([...new Set(v.map((x: string) => x.trim()))].slice(0, 100)) : null;
+  const ignore = body.ignore_status_codes !== undefined ? codes(body.ignore_status_codes) : site.ignore_status_codes;
+  if (ignore === null) return c.json({ error: 'ignore_status_codes must be HTTP integers 100..599' }, 400);
+  const excl = body.exclude_patterns !== undefined ? patterns(body.exclude_patterns) : site.exclude_patterns;
+  if (excl === null) return c.json({ error: 'exclude_patterns must be non-empty strings of at most 200 chars' }, 400);
   const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 100) : site.name;
   const notify = typeof body?.notify_enabled === 'boolean' ? (body.notify_enabled ? 1 : 0) : undefined;
   const digest = Number.isInteger(body?.digest_minutes) && body.digest_minutes >= 5 && body.digest_minutes <= 1440
@@ -169,7 +173,7 @@ api.post('/sites/:id/crawl', async (c) => {
 api.get('/sites/:id/crawl-report', async (c) => {
   const found = await siteForUser(c.env, c.req.param('id'), c.get('userId'));
   if ('error' in found) return c.json({ error: found.error }, found.status as 403 | 404);
-  const limit = Math.min(Number(c.req.query('limit') ?? 100), 200);
+  const limit = Math.min(Math.max(1, Math.floor(Number(c.req.query('limit') ?? 100)) || 100), 200);
   const rows = await crawlReport(c.env, found.site, limit);
   return c.json({ results: rows, broken: rows.filter((r) => (r as { ok: number }).ok === 0) });
 });
@@ -177,7 +181,7 @@ api.get('/sites/:id/crawl-report', async (c) => {
 api.get('/sites/:id/events', async (c) => {
   const found = await siteForUser(c.env, c.req.param('id'), c.get('userId'));
   if ('error' in found) return c.json({ error: found.error }, found.status as 403 | 404);
-  const limit = Math.min(Number(c.req.query('limit') ?? 50), 200);
+  const limit = Math.min(Math.max(1, Math.floor(Number(c.req.query('limit') ?? 50)) || 50), 200);
   return c.json({ events: await listEvents(c.env, found.site.id, limit) });
 });
 
@@ -187,7 +191,7 @@ api.get('/sites/:id/events.csv', async (c) => {
   if ('error' in found) return c.json({ error: found.error }, found.status as 403 | 404);
   const site = found.site;
   const group = c.req.query('group') === 'url';
-  const limit = Math.min(Number(c.req.query('limit') ?? 5000), 5000);
+  const limit = Math.min(Math.max(1, Math.floor(Number(c.req.query('limit') ?? 5000)) || 5000), 5000);
   type Row = { url: string; hits?: number; first_seen?: number; last_seen?: number; referrer?: string | null; user_agent?: string | null; ts?: number };
   const rows: { results: Row[] } = group
     ? await c.env.DB.prepare(

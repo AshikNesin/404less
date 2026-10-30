@@ -123,7 +123,7 @@ sitemap.post('/sites/:id/import-sitemap', async (c) => {
 sitemap.get('/sites/:id/known-urls', async (c) => {
   const site = await siteForUser(c.env, c.req.param('id'), c.get('userId'));
   if ('error' in site) return c.json({ error: site.error }, site.status as 403 | 404);
-  const limit = Math.min(Number(c.req.query('limit') ?? 100), 500);
+  const limit = Math.min(Math.max(1, Math.floor(Number(c.req.query('limit') ?? 100)) || 100), 500);
   const q = c.req.query('q')?.toLowerCase();
   const rows = q
     ? await c.env.DB.prepare(
