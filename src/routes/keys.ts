@@ -31,6 +31,6 @@ keys.post('/teams/:teamId/keys', async (c) => {
 keys.delete('/teams/:teamId/keys/:id', async (c) => {
   const teamId = c.req.param('teamId');
   if (!(await memberTeam(c.env, teamId, c.get('userId')))) return c.json({ error: 'not found' }, 404);
-  await deleteKey(c.env, teamId, c.req.param('id'));
-  return c.json({ ok: true });
+  const deleted = await deleteKey(c.env, teamId, c.req.param('id'));
+  return deleted ? c.json({ ok: true }) : c.json({ error: 'key not found' }, 404);
 });

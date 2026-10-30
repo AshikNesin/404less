@@ -219,3 +219,17 @@ test('API key bearer works on /api JSON endpoints, scoped to its team', async ()
   const badKey = await SELF.fetch('http://localhost/api/sites', { headers: { Authorization: 'Bearer nope' } });
   expect(badKey.status).toBe(401);
 });
+
+test('deleting a nonexistent key 404s instead of ok:true', async () => {
+  const h = { 'Content-Type': 'application/json', cookie };
+  const me = await (await SELF.fetch('http://localhost/api/me', { headers: { cookie } })).json() as any;
+  const tid = me.teams[0].id;
+  const r = await SELF.fetch(`http://localhost/api/teams/${tid}/keys/00000000-0000-0000-0000-000000000000`, {
+    method: 'DELETE', headers: { cookie },
+  });
+  expect(r.status).toBe(404);
+  const ch = await SELF.fetch(`http://localhost/api/teams/${tid}/channels/00000000-0000-0000-0000-000000000000`, {
+    method: 'PATCH', headers: h, body: JSON.stringify({ enabled: false }),
+  });
+  expect(ch.status).toBe(404);
+});

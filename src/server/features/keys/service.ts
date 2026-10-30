@@ -22,8 +22,9 @@ export async function createKey(env: Env, teamId: string): Promise<{ id: string;
   return { id, key, prefix };
 }
 
-export async function deleteKey(env: Env, teamId: string, keyId: string) {
-  await env.DB.prepare('DELETE FROM api_keys WHERE id = ? AND team_id = ?').bind(keyId, teamId).run();
+export async function deleteKey(env: Env, teamId: string, keyId: string): Promise<boolean> {
+  const r = await env.DB.prepare('DELETE FROM api_keys WHERE id = ? AND team_id = ?').bind(keyId, teamId).run();
+  return (r.meta.changes ?? 0) > 0;
 }
 
 /** Resolve a bearer token to a team id; returns null when unknown. */

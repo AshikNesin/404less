@@ -53,8 +53,9 @@ channels.patch('/teams/:teamId/channels/:id', async (c) => {
   if (role === 'viewer') return c.json({ error: 'viewers cannot manage channels' }, 403);
   const body = await c.req.json().catch(() => ({}));
   if (typeof body?.enabled === 'boolean') {
-    await c.env.DB.prepare('UPDATE alert_channels SET enabled = ? WHERE id = ? AND team_id = ?')
+    const r = await c.env.DB.prepare('UPDATE alert_channels SET enabled = ? WHERE id = ? AND team_id = ?')
       .bind(body.enabled ? 1 : 0, c.req.param('id'), teamId).run();
+    if ((r.meta.changes ?? 0) === 0) return c.json({ error: 'channel not found' }, 404);
   }
   return c.json({ ok: true });
 });
