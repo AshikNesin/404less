@@ -11,6 +11,7 @@ import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { EmptyState } from '../components/ui/empty-state';
+import { QueryError } from '../components/ui/query-state';
 import { Field, Switch } from '../components/ui/switch';
 import { HttpStatusBadge, LinkStatusBadge } from '../components/ui/status';
 import { Table, TableCard, Td, Th, Tr } from '../components/ui/table';
@@ -36,8 +37,12 @@ function CrawlPage() {
   });
 
   const patchSite = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api(`/api/sites/${site.id}`, patch(body)),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['sites'] }),
+    mutationFn: ({ body, saved }: { body: Record<string, unknown>; saved: string }) =>
+      api(`/api/sites/${site.id}`, patch(body)).then(() => saved),
+    onSuccess: (saved) => {
+      toast('success', saved);
+      void qc.invalidateQueries({ queryKey: ['sites'] });
+    },
     onError: (e: Error) => toast('error', e.message),
   });
   const crawlNow = useMutation({
@@ -74,7 +79,7 @@ function CrawlPage() {
           </CardHeader>
           <CardContent className="divide-y divide-border">
             <Field label="Scheduled crawling" hint={site.crawl_enabled ? 'Runs every 30 minutes' : 'Off — manual crawls only'}>
-              <Switch checked={site.crawl_enabled === 1} label="Scheduled crawling" onCheckedChange={(v) => patchSite.mutate({ crawl_enabled: v })} />
+              <Switch checked={site.crawl_enabled === 1} label="Scheduled crawling" disabled={patchSite.isPending} onCheckedChange={(v) => patchSite.mutate({ body: { crawl_enabled: v }, saved: v ? 'Scheduled crawling on' : 'Scheduled crawling off' })} />
             </Field>
             <Field label="Pages per crawl" hint="Starting pages per run (sitemap or homepage). Keeps you inside free-tier limits.">
               <form onSubmit={(e) => { e.preventDefault(); (e.currentTarget.elements[0] as HTMLInputElement).blur(); }}>
@@ -83,7 +88,7 @@ function CrawlPage() {
                     const v = Number(e.target.value);
                     if (v === site.crawl_max_pages) return;
                     if (!Number.isInteger(v) || v < 1 || v > 500) { toast('error', 'Pages per crawl must be between 1 and 500'); e.target.value = String(site.crawl_max_pages); return; }
-                    patchSite.mutate({ crawl_max_pages: v }, { onSuccess: () => toast('success', `Crawls start from up to ${plural(v, 'page')}`) });
+                    patchSite.mutate({ body: { crawl_max_pages: v }, saved: `Crawls start from up to ${plural(v, 'page')}` });
                   }} />
               </form>
             </Field>
@@ -92,7 +97,7 @@ function CrawlPage() {
                 e.preventDefault();
                 const n = Number(codes.trim());
                 if (!Number.isInteger(n) || n < 100 || n > 599) { toast('error', 'Enter a status code between 100 and 599'); return; }
-                patchSite.mutate({ ignore_status_codes: [...site.ignore_status_codes, n] });
+                patchSite.mutate({ body: { ignore_status_codes: [...site.ignore_status_codes, n] }, saved: `${n} ignored by the crawler` });
                 setCodes('');
               }}>
                 <Input value={codes} onChange={(e) => setCodes(e.target.value)} placeholder="403" inputMode="numeric" className="w-16 text-center" aria-label="Status code to ignore" />
@@ -104,7 +109,7 @@ function CrawlPage() {
                 {site.ignore_status_codes.map((c) => (
                   <span key={c} className="inline-flex items-center gap-1 rounded-md border border-border bg-foreground/[0.03] px-1.5 py-0.5 text-code">
                     {c}
-                    <button aria-label={`Stop ignoring ${c}`} className="cursor-pointer text-muted-foreground hover:text-destructive" onClick={() => patchSite.mutate({ ignore_status_codes: site.ignore_status_codes.filter((x) => x !== c) })}><X className="size-3" /></button>
+                    <button aria-label={`Stop ignoring ${c}`} className="cursor-pointer text-muted-foreground hover:text-destructive" onClick={() => patchSite.mutate({ body: { ignore_status_codes: site.ignore_status_codes.filter((x) => x !== c) }, saved: `${c} checked again` })}><X className="size-3" /></button>
                   </span>
                 ))}
               </div>
@@ -125,6 +130,8 @@ function CrawlPage() {
         <TableCard>
           {report.isPending ? (
             <TableSkeleton rows={5} cols={4} />
+          ) : report.isError ? (
+            <QueryError error={report.error} fallback="Could not load the crawl results" onRetry={() => void report.refetch()} isRetrying={report.isFetching} />
           ) : results.length === 0 ? (
             <EmptyState variant="plain" title={crawl?.running ? 'Checking links…' : 'No results yet'}
               description={crawl?.running ? 'The first checks land within a few seconds.' : 'Run a crawl to check every link and asset on your pages.'}

@@ -28,9 +28,15 @@ function SettingsPage() {
   const [name, setName] = useState(site.name);
   const [pattern, setPattern] = useState('');
 
+  // Every save confirms with a toast naming what changed, so one-click
+  // settings (toggles, digest window, exclusions) don't save in silence.
   const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api(`/api/sites/${site.id}`, patch(body)),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sites'] }); },
+    mutationFn: ({ body, saved }: { body: Record<string, unknown>; saved: string }) =>
+      api(`/api/sites/${site.id}`, patch(body)).then(() => saved),
+    onSuccess: (saved) => {
+      toast('success', saved);
+      void qc.invalidateQueries({ queryKey: ['sites'] });
+    },
     onError: (e: Error) => toast('error', e.message),
   });
   const remove = useMutation({
@@ -64,7 +70,7 @@ function SettingsPage() {
           <CardTitle>General</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form onSubmit={(e) => { e.preventDefault(); if (name.trim() && name.trim() !== site.name) save.mutate({ name: name.trim() }, { onSuccess: () => toast('success', 'Name saved') }); }} className="flex items-end gap-2">
+          <form onSubmit={(e) => { e.preventDefault(); if (name.trim() && name.trim() !== site.name) save.mutate({ body: { name: name.trim() }, saved: 'Name saved' }); }} className="flex items-end gap-2">
             <FormField label="Name" htmlFor="site-name" className="max-w-sm flex-1">
               <Input id="site-name" value={name} onChange={(e) => setName(e.target.value)} />
             </FormField>
@@ -93,12 +99,12 @@ function SettingsPage() {
                 <li key={p} className="inline-flex items-center gap-1 rounded-md border border-border bg-foreground/[0.03] px-2 py-0.5 text-code">
                   {p}
                   <button aria-label={`Remove ${p}`} className="cursor-pointer text-muted-foreground hover:text-destructive"
-                    onClick={() => save.mutate({ exclude_patterns: site.exclude_patterns.filter((x) => x !== p) })}><X className="size-3" /></button>
+                    onClick={() => save.mutate({ body: { exclude_patterns: site.exclude_patterns.filter((x) => x !== p) }, saved: `Excluded ${p} removed` })}><X className="size-3" /></button>
                 </li>
               ))}
             </ul>
           )}
-          <form onSubmit={(e) => { e.preventDefault(); const v = pattern.trim(); if (!v) return; save.mutate({ exclude_patterns: [...site.exclude_patterns, v] }, { onSuccess: () => setPattern('') }); }} className="flex max-w-md gap-2">
+          <form onSubmit={(e) => { e.preventDefault(); const v = pattern.trim(); if (!v) return; save.mutate({ body: { exclude_patterns: [...site.exclude_patterns, v] }, saved: `${v} excluded` }, { onSuccess: () => setPattern('') }); }} className="flex max-w-md gap-2">
             <Input value={pattern} onChange={(e) => setPattern(e.target.value)} placeholder="/wp-admin/*" className="font-mono text-xs" aria-label="Exclusion pattern" />
             <Button type="submit" variant="outline">Add pattern</Button>
           </form>
@@ -113,10 +119,10 @@ function SettingsPage() {
         </CardHeader>
         <CardContent className="divide-y divide-border">
           <Field label="Send alerts for this site" hint={site.notify_enabled ? `Digest ${digestLabel(site.digest_minutes || 15)}` : 'Paused — nothing is sent for this site'}>
-            <Switch checked={site.notify_enabled !== 0} label="Send alerts" onCheckedChange={(v) => save.mutate({ notify_enabled: v })} />
+            <Switch checked={site.notify_enabled !== 0} label="Send alerts" disabled={save.isPending} onCheckedChange={(v) => save.mutate({ body: { notify_enabled: v }, saved: v ? 'Alerts on' : 'Alerts paused' })} />
           </Field>
           <Field label="Digest window" hint="Shorter windows mean faster alerts; longer windows mean fewer messages.">
-            <Select value={String(site.digest_minutes || 15)} onChange={(e) => save.mutate({ digest_minutes: Number(e.target.value) })} aria-label="Digest window">
+            <Select value={String(site.digest_minutes || 15)} disabled={save.isPending} onChange={(e) => save.mutate({ body: { digest_minutes: Number(e.target.value) }, saved: 'Digest window saved' })} aria-label="Digest window">
               <option value="5">Every 5 min</option>
               <option value="15">Every 15 min</option>
               <option value="60">Every hour</option>

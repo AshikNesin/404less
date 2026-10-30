@@ -32,6 +32,7 @@ function ChannelsPage() {
   const me = useQuery(meQuery);
   const teamId = me.data?.teams[0]?.id;
   const [testing, setTesting] = useState<string | null>(null);
+  const [toggling, setToggling] = useState<string | null>(null);
   const channels = useQuery({
     queryKey: ['channels', teamId],
     queryFn: () => api<{ channels: Channel[] }>(`/api/teams/${teamId}/channels`),
@@ -40,6 +41,15 @@ function ChannelsPage() {
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['channels', teamId] }); void qc.invalidateQueries({ queryKey: ['overview'] }); };
   const failed = (e: unknown) => toast('error', e instanceof Error ? e.message : 'Something went wrong');
 
+  async function toggle(id: string, name: string, v: boolean) {
+    setToggling(id);
+    try {
+      await api(`/api/teams/${teamId}/channels/${id}`, patch({ enabled: v }));
+      toast('success', v ? `${name} resumed` : `${name} paused`);
+      refresh();
+    } catch (e) { failed(e); }
+    finally { setToggling(null); }
+  }
   async function test(id: string) {
     setTesting(id);
     try {
@@ -91,8 +101,8 @@ function ChannelsPage() {
                         onConfirm={() => api(`/api/teams/${teamId}/channels/${ch.id}`, { method: 'DELETE' }).then(() => { toast('success', `Removed ${ch.name}`); refresh(); }, failed)}>
                         Remove
                       </ConfirmButton>
-                      <Switch checked={ch.enabled === 1} label={`${ch.name} enabled`}
-                        onCheckedChange={(v) => api(`/api/teams/${teamId}/channels/${ch.id}`, patch({ enabled: v })).then(refresh, failed)} />
+                      <Switch checked={ch.enabled === 1} label={`${ch.name} enabled`} disabled={toggling === ch.id}
+                        onCheckedChange={(v) => toggle(ch.id, ch.name, v)} />
                     </div>
                   </li>
                 );

@@ -1,13 +1,16 @@
 // Three steps to a working site. The first unfinished one expands in place with
 // everything it needs, so setup happens on the overview, not behind clicks.
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Check, ChevronRight, Globe, Radio, Search } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { InstallSnippet } from './install-snippet';
+import { api, json } from '../../lib/api';
 import type { Overview, Site } from '../../lib/types';
 import { cn } from '../../lib/utils';
+import { useToast } from '../../components/ui/toast';
 
 export function setupSteps(site: Site, overview: Overview) {
   return [
@@ -114,12 +117,27 @@ function InstallStep({ site }: { site: Site }) {
 }
 
 function IndexStep({ site }: { site: Site }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
+  // Start the crawl right here and land the user on the page where results
+  // arrive — the button says "crawl", so it crawls.
+  const start = useMutation({
+    mutationFn: () => api(`/api/sites/${site.id}/crawl`, json({})),
+    onSuccess: () => {
+      toast('info', 'Crawl started — importing pages and checking links as it goes');
+      void qc.invalidateQueries({ queryKey: ['overview', site.id] });
+      void navigate({ to: '/app/sites/$siteId/crawl', params: { siteId: site.id } });
+    },
+    onError: (e: Error) => toast('error', e.message),
+  });
   return (
     <div className="space-y-3">
       <p className="text-[0.8125rem] text-foreground/80">Give the suggestion engine your pages once. Either works; both is best.</p>
       <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" pending={start.isPending} onClick={() => start.mutate()}><Search /> Start first crawl</Button>
         <Link to="/app/sites/$siteId/crawl" params={{ siteId: site.id }}>
-          <Button variant="outline" size="sm"><Search /> Import sitemap &amp; crawl</Button>
+          <Button variant="ghost" size="sm">Sitemap options <ChevronRight /></Button>
         </Link>
       </div>
       <p className="text-meta">The sitemap import also fetches each page’s real title in the background.</p>
