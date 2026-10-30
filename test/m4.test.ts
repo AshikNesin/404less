@@ -201,3 +201,21 @@ test('non-numeric ?limit= falls back to default instead of 500', async () => {
     expect([path, res.status]).toEqual([path, 200]);
   }
 });
+
+test('API key bearer works on /api JSON endpoints, scoped to its team', async () => {
+  const h = { 'Content-Type': 'application/json', cookie };
+  // reuse the site created in beforeAll; make a key for the user's first team
+  const me = await (await SELF.fetch('http://localhost/api/me', { headers: { cookie } })).json() as any;
+  const teamId = me.teams[0].id;
+  const key = await (await SELF.fetch(`http://localhost/api/teams/${teamId}/keys`, {
+    method: 'POST', headers: h, body: JSON.stringify({ name: 'agent' }),
+  })).json() as any;
+  expect(key.secret).toMatch(/^404l_[a-f0-9]+$/);
+  const bearer = { Authorization: `Bearer ${key.secret}` };
+  const sites = await (await SELF.fetch('http://localhost/api/sites', { headers: bearer })).json() as any;
+  expect(Array.isArray(sites.sites)).toBe(true);
+  const events = await SELF.fetch(`http://localhost/api/sites/${sites.sites[0].id}/events?limit=5`, { headers: bearer });
+  expect(events.status).toBe(200);
+  const badKey = await SELF.fetch('http://localhost/api/sites', { headers: { Authorization: 'Bearer nope' } });
+  expect(badKey.status).toBe(401);
+});

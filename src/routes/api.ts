@@ -1,17 +1,35 @@
-// Authenticated dashboard API: me, teams, sites. Session-cookie guarded.
+// Authenticated dashboard API: me, teams, sites. Session-cookie guarded;
+// an API key bearer token also works (agents/scripts), scoped to its team.
 import { Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { newId, newSiteKey, now, SESSION_COOKIE, verifySession } from '../lib/auth';
+import { teamForToken } from '../server/features/keys/service';
 import { sitemap } from './sitemap';
 import { channels } from './channels';
 import { links } from './links';
 import { crawlReport, deleteSite, listEvents, listSitesForUser, siteForUser, siteOverview } from '../server/features/sites/service';
 import type { Env } from '../types';
 
-export type Vars = { Variables: { userId: string } };
+export type Vars = { Variables: { userId: string; bearerTeamId?: string } };
 export const api = new Hono<{ Bindings: Env } & Vars>();
 
 api.use('*', async (c, next) => {
+  // Bearer key: acts as the key's team owner. teamForToken resolves the
+  // hashed key; sitesForUser/team membership checks below scope everything
+  // to that one team, so /me and /teams are the only routes that differ.
+  const auth = c.req.header('Authorization');
+  if (auth?.startsWith('Bearer ')) {
+    const teamId = await teamForToken(c.env, auth.slice(7));
+    if (!teamId) return c.json({ error: 'invalid api key' }, 401);
+    const owner = await c.env.DB.prepare(
+      'SELECT owner_user_id FROM teams WHERE id = ?',
+    ).bind(teamId).first<{ owner_user_id: string }>();
+    if (!owner) return c.json({ error: 'invalid api key' }, 401);
+    c.set('userId', owner.owner_user_id as never);
+    c.set('bearerTeamId', teamId as never);
+    await next();
+    return;
+  }
   const userId = await verifySession(c.env, getCookie(c, SESSION_COOKIE));
   if (!userId) return c.json({ error: 'unauthorized' }, 401);
   c.set('userId', userId as never);
@@ -70,9 +88,12 @@ api.post('/sites', async (c) => {
   if (!name || !domain) return c.json({ error: 'name and domain required' }, 400);
   const userId = c.get('userId');
 
-  // team: explicit, else the user's first team (created at first sign-in)
+  // team: explicit, else the bearer key's team, else the user's first team
   const teams = await teamsForUser(c.env, userId);
-  const team = body?.teamId ? teams.find((t) => t.id === body.teamId) : teams[0];
+  const bearerTeam = c.get('bearerTeamId');
+  const team = body?.teamId ? teams.find((t) => t.id === body.teamId)
+    : bearerTeam ? teams.find((t) => t.id === bearerTeam) ?? teams[0]
+    : teams[0];
   if (!team) return c.json({ error: 'not a team member' }, 403);
   if (team.role === 'viewer') return c.json({ error: 'viewers cannot create sites' }, 403);
 

@@ -10,7 +10,7 @@
     {
       "binding": "DB",
       "database_name": "404less",
-      "database_id": "2a4ef659-f6f7-4fc9-ab15-82435f5d76ef",
+      // "database_id": "…", — set yours from `npx wrangler d1 create 404less`
       "migrations_dir": "migrations"
     }
   ],
