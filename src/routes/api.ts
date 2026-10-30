@@ -86,6 +86,17 @@ api.post('/sites', async (c) => {
     const u = new URL(/^https?:\/\//i.test(domain) ? domain : `https://${domain}`);
     host = u.hostname.replace(/^www\./, '') + (u.port ? `:${u.port}` : '');
     if (!host || !/^[a-z0-9.:-]+$/i.test(host)) throw new Error('bad host');
+    // At least one dot-joined label pair (each label 1-63 chars of letters,
+    // digits, hyphens, no leading/trailing hyphen), or an IPv4, or a bracketed
+    // IPv6, or localhost for dev. A path in the input is silently dropped —
+    // we monitor hosts, not paths.
+    const bare = host.replace(/^\[|\]$/g, '').split(':')[0];
+    const ipv4 = /^(\d{1,3}\.){3}\d{1,3}$/;
+    const ipv6 = bare.includes(':');
+    const label = (l: string) => !l.startsWith('-') && !l.endsWith('-') && /^[a-z0-9-]{1,63}$/i.test(l);
+    const labels = bare.split('.');
+    const validHost = ipv6 || ipv4.test(bare) || bare === 'localhost' || (labels.length >= 2 && labels.every(label));
+    if (!validHost) throw new Error('bad host');
   } catch {
     return c.json({ error: 'enter a domain like example.com' }, 400);
   }
