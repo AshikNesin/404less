@@ -15,21 +15,25 @@ export function VerifyInstall({ site, overview }: { site: Site; overview: Overvi
   const notified = useRef(false);
   const [testUrl] = useState(() => `https://${site.domain}/404less-verify-${Date.now()}`);
 
-  // Same "tracking" rule as the overview header: quiet once hits are recent.
-  const waiting = site.last_hit_at === null || Date.now() - site.last_hit_at >= 7 * 86_400_000;
+  // Verified = a hit has ever landed (site.last_hit_at), not just one recent
+  // enough to sit in the 8-row window — the hit may have arrived before this
+  // page rendered, so render time is not the clock that matters.
+  const waiting = site.last_hit_at === null;
 
   // Poll for the first hit while the card is up. Shares the parent's cache,
   // so a fresh overview reaches us through the `overview` prop.
   useQuery({ ...overviewQuery(site.id), refetchInterval: waiting ? 4_000 : false });
 
-  const hitArrived = overview.recent.some((e) => e.ts > mountedAt.current);
+  // The toast fires only for a hit observed while watching; a pre-existing
+  // last_hit_at just hides the card quietly.
+  const arrivedWhileWatching = site.last_hit_at !== null && site.last_hit_at > mountedAt.current;
 
   useEffect(() => {
-    if (!hitArrived || notified.current) return;
+    if (!arrivedWhileWatching || notified.current) return;
     notified.current = true;
     toast('success', 'Snippet verified — first hit received');
     void qc.invalidateQueries({ queryKey: ['sites'] }); // refreshes last_hit_at, which hides this card
-  }, [hitArrived, qc, toast]);
+  }, [arrivedWhileWatching, qc, toast]);
 
   if (!waiting) return null;
 

@@ -42,6 +42,9 @@ function OverviewPage() {
   }
   const o = overview.data;
   const tracking = site.last_hit_at !== null && Date.now() - site.last_hit_at < 7 * 86_400_000;
+  // "No hits yet" must never sit beside a chart full of hits: a site with old
+  // hits is quiet, not hitless.
+  const quietFor = !tracking && site.last_hit_at !== null ? relTime(site.last_hit_at) : null;
   const delta = percentChange(o.hits7d, o.hitsPrev7d);
   const total30 = o.series.reduce((n, d) => n + d.hits, 0);
   const trend14 = o.series.slice(-14).map((d) => d.hits);
@@ -52,7 +55,7 @@ function OverviewPage() {
         eyebrow="Your site"
         title={<>
           {site.name}
-          {tracking ? <Badge tone="success" dot>Tracking live</Badge> : <Badge tone="outline" dot>No hits yet</Badge>}
+          {tracking ? <Badge tone="success" dot>Tracking live</Badge> : quietFor ? <Badge tone="outline" dot>No hits for {quietFor}</Badge> : <Badge tone="outline" dot>No hits yet</Badge>}
           {o.crawl.running && <Badge tone="info"><LoaderCircle className="animate-spin" />Crawling</Badge>}
         </>}
         description={<span className="inline-flex flex-wrap items-center gap-x-2">
@@ -114,7 +117,7 @@ function OverviewPage() {
           <CardContent>
             {o.topOpen.length === 0 ? (
               <EmptyState size="sm" variant="plain" icon={null} title="Nothing open right now"
-                description={tracking ? 'Every reported URL is resolved or ignored.' : 'Install the snippet or run a crawl to find broken links.'} />
+                description={site.last_hit_at !== null || o.counts.resolved + o.counts.ignored > 0 ? 'Every reported URL is resolved or ignored.' : 'Install the snippet or run a crawl to find broken links.'} />
             ) : (
               <ul className="-mx-4 divide-y divide-border">
                 {o.topOpen.map((l) => (
