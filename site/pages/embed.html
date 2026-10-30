@@ -19,6 +19,7 @@
       <div class="body">
         <section id="install">
           <h2>Install</h2>
+          <p>No instance yet? <a class="link" href="/self-host">Deploy your own in a minute</a> or use the hosted dashboard at <a class="link" href="/app">404less.com/app</a>.</p>
           <p>Paste this into your 404 template, replacing the key with the one from <em>Site settings → Install</em>:</p>
 <pre class="code"><span class="m">&lt;</span><span class="k">script</span> <span class="p">src</span><span class="m">=</span><span class="s">"https://your-404less.example/embed.js"</span> <span class="p">data-site</span><span class="m">=</span><span class="s">"SITE_KEY"</span> <span class="p">defer</span><span class="m">&gt;&lt;/</span><span class="k">script</span><span class="m">&gt;</span></pre>
           <p>Site settings has per-platform tabs (HTML, Next.js, WordPress, Astro) and an <em>Ask your agent</em> prompt that carries the snippet, the key and a verification step. <em>Preview the widget</em> opens a stand-in 404 page against your key, so you can see the result before touching your site.</p>
@@ -86,7 +87,7 @@
           <h2>Privacy</h2>
           <ul>
             <li>Runs only on pages it detects as a 404. On every other page it exits immediately.</li>
-            <li>Sends the URL (fragment stripped), the referrer and the user agent. No cookies, no fingerprinting, no third parties.</li>
+            <li>Sends the URL (fragment stripped), the page title, the referrer and the user agent. No cookies, no fingerprinting.</li>
             <li>Hits are rate-limited per site at the edge and pruned after 90 days by default.</li>
           </ul>
         </section>

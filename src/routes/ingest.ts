@@ -10,6 +10,7 @@ export const ingest = new Hono<{ Bindings: Env }>();
 ingest.post('/track', async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!body?.siteKey || !body?.url || typeof body.url !== 'string') return c.json({ error: 'bad request' }, 400);
+  if (body.siteKey === 'demo') return c.json({ ok: true }); // marketing demo: never recorded
   const site = await c.env.DB.prepare('SELECT id, domain, ignore_status_codes, exclude_patterns FROM websites WHERE site_key = ?')
     .bind(String(body.siteKey))
     .first<{ id: string; domain: string; ignore_status_codes: string; exclude_patterns: string }>();
@@ -62,6 +63,18 @@ ingest.get('/suggestions', async (c) => {
   const siteKey = c.req.query('site');
   const url = c.req.query('url');
   if (!siteKey || !url) return c.json({ error: 'bad request' }, 400);
+  // Static suggestions for the marketing 404 page: the widget demos itself
+  // against this exact list, no DB row or tracking involved.
+  if (siteKey === 'demo') {
+    return c.json({
+      suggestions: [
+        { url: 'https://404less.com/', title: '404less — broken links, found and fixed' },
+        { url: 'https://404less.com/embed', title: 'Embed — one script tag for your 404 page' },
+        { url: 'https://404less.com/self-host', title: 'Self-host 404less on Cloudflare' },
+      ],
+      home: 'https://404less.com/',
+    }, 200, { 'Cache-Control': 'public, max-age=3600' });
+  }
   const site = await c.env.DB.prepare('SELECT id, domain FROM websites WHERE site_key = ?').bind(siteKey)
     .first<{ id: string; domain: string }>();
   if (!site) return c.json({ error: 'unknown site' }, 404);

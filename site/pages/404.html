@@ -14,11 +14,14 @@
       <div class="big">404</div>
       <h1>That page doesn’t exist. Yes, we see the irony.</h1>
       <p>The link that brought you here is broken, which is exactly the kind of thing 404less is for. Here’s where you probably wanted to go.</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
         <a class="btn btn-primary" href="/">Home</a>
         <a class="btn btn-secondary" href="/embed">Embed</a>
         <a class="btn btn-secondary" href="/self-host">Self-host</a>
-        <a class="btn btn-secondary" href="/app/login">Sign in</a>
+        <a class="btn btn-secondary" href="/app/login">Get started free</a>
       </div>
+      <p style="margin-top:48px">This card is the product: on <em>your</em> 404 page it would suggest your pages.</p>
+      <div id="f404-demo" style="max-width:480px;margin:16px auto 0;text-align:left"></div>
     </div>
   </main>
+  <script src="/embed.js" data-site="demo" data-mode="inline" data-target="#f404-demo" data-url="https://404less.com/pricing" data-branding="true" defer></script>
