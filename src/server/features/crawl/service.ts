@@ -93,7 +93,17 @@ export async function fetchPage(env: Env, site: CrawlSiteRow, url: string, depth
     if (landed.host.replace(/^www\./, '') !== host) { await res.body?.cancel(); return next; }
     url = landed.toString();
     html = await res.text();
-  } catch {
+  } catch (err) {
+    // A fetch that never got an HTTP answer (timeout, DNS, robots-block) is a
+    // check result too, recorded with status 0: otherwise 'checked 37 pages'
+    // is indistinguishable from 'gave up on 12'.
+    const ts = Date.now();
+    await env.DB.prepare(
+      'INSERT INTO link_checks (id, website_id, url, status, ok, redirect_chain, checked_at) VALUES (?, ?, ?, 0, 0, NULL, ?)',
+    ).bind(newId(), site.id, url, ts).run();
+    const outcome = await recordCrawlResult(env, site.id, url, { status: 0, ok: false }, ts);
+    if (outcome.alert) await notifyDigest(env, site.id, url, null);
+    console.warn('crawl fetch failed', url, err instanceof Error ? err.message : err);
     return next;
   }
 
