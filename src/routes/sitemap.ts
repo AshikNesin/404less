@@ -117,7 +117,10 @@ sitemap.post('/sites/:id/import-sitemap', async (c) => {
   c.executionCtx.waitUntil(refreshSuggestions(c.env, site.site.id).catch(() => {}));
   const [titles] = await startTitleJobs(c.env, [site.site.id]);
   c.executionCtx.waitUntil(c.env.CRAWLQ.send(titles).catch(() => {}));
-  return c.json({ ok: true, imported: rows.size, inserted });
+  // Say it when the cap clipped the import: everything past 5,000 is invisible
+  // to suggestions and the crawler until a narrower sitemap is imported.
+  const capped = onSite > rows.size;
+  return c.json({ ok: true, imported: rows.size, inserted, ...(capped ? { warning: `capped at the first ${MAX_URLS} URLs — ${onSite - rows.size} more were in the sitemap` } : {}) });
 });
 
 sitemap.get('/sites/:id/known-urls', async (c) => {

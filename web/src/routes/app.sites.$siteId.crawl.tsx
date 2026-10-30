@@ -182,9 +182,9 @@ function KnownPages({ siteId, domain }: { siteId: string; domain: string }) {
     refetchInterval: (query) => (query.state.data?.knownUrls.some((k) => !k.title && !k.title_checked_at) ? 10_000 : false),
   });
   const importSitemap = useMutation({
-    mutationFn: () => api<{ imported: number; inserted: number }>(`/api/sites/${siteId}/import-sitemap`, json(sitemapUrl.trim() ? { sitemapUrl: sitemapUrl.trim() } : {})),
+    mutationFn: () => api<{ imported: number; inserted: number; warning?: string }>(`/api/sites/${siteId}/import-sitemap`, json(sitemapUrl.trim() ? { sitemapUrl: sitemapUrl.trim() } : {})),
     onSuccess: (d) => {
-      toast('success', `Imported ${compact(d.imported)} URLs (${d.inserted} new)`);
+      toast('success', d.warning ?? `Imported ${compact(d.imported)} URLs (${d.inserted} new)`);
       void qc.invalidateQueries({ queryKey: ['known-urls', siteId] });
       void qc.invalidateQueries({ queryKey: ['overview', siteId] });
       void qc.invalidateQueries({ queryKey: ['links', siteId] });
