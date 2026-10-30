@@ -23,20 +23,36 @@ export class DigestDO extends DurableObject<Env> {
       const ev = await req.json<{ url: string; ts?: number; referrer?: string | null }>();
       if (!ev?.url || typeof ev.url !== 'string') return new Response('bad event', { status: 400 });
       await this.bufferEvent({ url: ev.url, ts: ev.ts ?? Date.now(), referrer: ev.referrer ?? null });
-      // ensure a flush alarm exists
+      // Ensure a flush alarm exists, honoring the site's digest window. The
+      // setting can change between events, so re-arm on every event: keep the
+      // earliest deadline so shortening the window takes effect before the
+      // old alarm fires.
+      const minutes = await this.digestMinutes();
+      const deadline = Date.now() + minutes * 60_000;
       const existing = await this.ctx.storage.getAlarm();
-      if (existing == null) await this.ctx.storage.setAlarm(Date.now() + 15 * 60 * 1000);
+      if (existing == null || existing > deadline) await this.ctx.storage.setAlarm(deadline);
       return Response.json({ ok: true });
     }
     if (url.pathname === '/flush' && req.method === 'POST') {
       await this.flush();
       return Response.json({ ok: true });
     }
+    if (url.pathname === '/alarm' && req.method === 'GET') {
+      return Response.json({ alarm: await this.ctx.storage.getAlarm() });
+    }
     return new Response('not found', { status: 404 });
   }
 
   async alarm(): Promise<void> {
     await this.flush();
+  }
+
+  private async digestMinutes(): Promise<number> {
+    const siteId = this.ctx.id.name;
+    if (!siteId) return 15;
+    const site = await this.env.DB.prepare('SELECT digest_minutes FROM websites WHERE id = ?')
+      .bind(siteId).first<{ digest_minutes: number | null }>();
+    return site?.digest_minutes ?? 15;
   }
 
   private async flush(): Promise<void> {
