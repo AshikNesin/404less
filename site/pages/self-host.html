@@ -77,8 +77,8 @@
           Before you sign in, add a <a class="link" href="#email">Resend API key</a>: on a public
           URL, sign-in links only go out by email, so without the key the sign-in page answers with
           an error. Then open your Worker’s URL, sign in with your email, and add your first site.
-          If the deploy stops on the <code>routes</code> in <code>wrangler.jsonc</code>, remove the
-          <code>404less.com</code> entries in your copy and deploy again.
+          Once you’re in, set <code>SIGNUP_ENABLED</code> to <code>0</code> so your instance stays
+          yours (see <a class="link" href="#limits">Limits &amp; budget</a>).
         </p>
       </section>
 
@@ -121,8 +121,10 @@
       <section id="limits">
         <h2>Limits &amp; budget</h2>
         <p>
-          Defaults are chosen so a self-hoster never trips a free-plan ceiling by accident. Each is
-          a variable in <code>wrangler.jsonc</code>.
+          Defaults are chosen so a self-hoster never trips a free-plan ceiling by accident. Set any
+          of these as a variable on your Worker in the Cloudflare dashboard (Settings, then
+          Variables and Secrets); <code>keep_vars</code> in <code>wrangler.jsonc</code> stops a
+          deploy from wiping them.
         </p>
         <div class="table-wrap">
           <table class="table">
@@ -155,6 +157,20 @@
                 <td>Per-site setting on the Crawler page; counts the pages a run discovers</td>
               </tr>
               <tr>
+                <td><code>SIGNUP_ENABLED</code></td>
+                <td>on</td>
+                <td>
+                  Set to <code>0</code> once you have your account, so nobody else can sign up
+                </td>
+              </tr>
+              <tr>
+                <td><code>DEMO_ENABLED</code></td>
+                <td>off</td>
+                <td>
+                  Set to <code>1</code> to offer a read-only demo with sample data at /app/demo
+                </td>
+              </tr>
+              <tr>
                 <td><code>CRAWL_INTERVAL_HOURS</code></td>
                 <td>24</td>
                 <td>How often sites with scheduled crawling are crawled</td>
@@ -179,8 +195,8 @@
           upgrades.
         </p>
         <p>
-          Custom domains are declared in <code>wrangler.jsonc</code> under <code>routes</code>;
-          remove or replace the <code>404less.com</code> entries with yours.
+          To use your own domain, add it to the Worker in the Cloudflare dashboard (Settings, then
+          Domains &amp; Routes). Deploys leave it in place.
         </p>
       </section>
     </div>

@@ -1,0 +1,89 @@
+<!--meta
+{
+  "path": "/privacy",
+  "nav": "none",
+  "title": "Privacy · 404less",
+  "ogTitle": "Privacy",
+  "description": "What 404less.com collects, and why a self-hosted 404less sends us nothing.",
+  "og": "/og/og.png"
+}
+-->
+<main class="doc">
+  <div class="container">
+    <div class="head">
+      <div class="head-copy">
+        <span class="eyebrow"><span class="dot"></span> Privacy</span>
+        <h1>Privacy</h1>
+        <p class="lead">
+          404less is software you run in your own Cloudflare account. This page covers the website
+          at 404less.com and its live demo. Last updated 12 December 2026.
+        </p>
+      </div>
+    </div>
+    <div class="body">
+      <section id="who">
+        <h2>Who runs 404less.com</h2>
+        <p>
+          404less.com is run by Nesin Technologies LLP (“we”). Questions about this page go to the
+          address on the <a class="link" href="/contact">contact page</a>.
+        </p>
+      </section>
+
+      <section id="self-hosted">
+        <h2>Self-hosted copies send us nothing</h2>
+        <p>
+          When you deploy 404less, it runs as your own Worker with your own D1 database. The hits,
+          crawl results, email addresses and alert settings it stores stay in your Cloudflare
+          account, and none of it reaches us. Whoever runs that copy decides what it keeps and is
+          responsible for it.
+        </p>
+        <p>
+          On a site that uses the snippet, it acts only on pages it detects as a 404. There it sends
+          the page URL, the referrer and the browser’s user agent to that site’s own 404less
+          instance. It sets no cookies.
+        </p>
+      </section>
+
+      <section id="website">
+        <h2>The website</h2>
+        <p>
+          The marketing pages use self-hosted, cookie-free analytics to count page views. They
+          record the page, the referrer, the browser and device type, and the country, not who you
+          are. Fonts load from Google Fonts, so Google sees your IP address when the page loads.
+          Cloudflare hosts the site and, like any host, handles your IP address to serve it.
+        </p>
+      </section>
+
+      <section id="demo">
+        <h2>The live demo</h2>
+        <p>
+          The demo at /app/demo signs you in to a shared, read-only account with sample data. It
+          sets one short-lived session cookie so the dashboard knows you’re signed in, and asks for
+          no personal details.
+        </p>
+      </section>
+
+      <section id="accounts">
+        <h2>Accounts</h2>
+        <p>
+          404less.com doesn’t take new sign-ups. For the few existing accounts, we keep the email
+          address, the sites added and the data those sites send, so the dashboard works. Sign-in
+          links and alerts are emailed through Resend. Hit data is deleted after 90 days. To have
+          your account and its data deleted, write to us and we’ll do it.
+        </p>
+        <p>We don’t sell data or use it for advertising.</p>
+      </section>
+
+      <section id="changes">
+        <h2>Changes</h2>
+        <p>
+          If this page changes, the date at the top changes with it. The page’s history is public in
+          the
+          <a class="link" href="https://github.com/AshikNesin/404less" rel="noopener"
+            >source repository</a
+          >.
+        </p>
+      </section>
+    </div>
+  </div>
+</main>

@@ -106,7 +106,8 @@ export function LoginPage() {
             </form>
           )}
           <p className="text-meta">
-            First time here? Signing in creates your account and a personal team. Just looking?{" "}
+            First time here? Signing in creates your account and a personal team, unless this
+            instance has closed sign-up. Just looking?{" "}
             <a href="/app/demo" className="link">
               Explore the live demo
             </a>

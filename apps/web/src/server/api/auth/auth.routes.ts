@@ -19,6 +19,11 @@ import {
 
 export const auth = new Hono<{ Bindings: Env }>();
 
+/** Sign-up is open unless SIGNUP_ENABLED is "0", "false", "no" or "off". */
+export function signupEnabled(env: Pick<Env, "SIGNUP_ENABLED">): boolean {
+  return !["0", "false", "no", "off"].includes((env.SIGNUP_ENABLED ?? "").trim().toLowerCase());
+}
+
 /** Hosts where the sign-in link may be shown instead of emailed: local development only. */
 function isLoopback(hostname: string): boolean {
   const h = hostname.replace(/^\[|\]$/g, "").toLowerCase();
@@ -58,6 +63,21 @@ auth.post("/magic", magicRateLimit, async (c) => {
   const showLink = !mailer && isLoopback(new URL(c.req.url).hostname);
   if (!mailer && !showLink) {
     return c.json({ error: "email is not configured: set RESEND_API_KEY" }, 503);
+  }
+
+  // Closed sign-up: only emails that already have an account get a link.
+  if (!signupEnabled(c.env)) {
+    const existing = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, normalized))
+      .get();
+    if (!existing) {
+      return c.json(
+        { error: "Sign-up is closed on this instance. Deploy your own 404less to use it." },
+        403,
+      );
+    }
   }
 
   // Upsert user
