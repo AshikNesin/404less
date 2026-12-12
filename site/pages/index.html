@@ -136,7 +136,7 @@
         <div class="vis">
           <pre
             class="code"
-          ><span class="m">&lt;</span><span class="k">script</span> <span class="p">src</span><span class="m">=</span><span class="s">"https://404less.com/embed.js"</span>
+          ><span class="m">&lt;</span><span class="k">script</span> <span class="p">src</span><span class="m">=</span><span class="s">"https://your-404less.example/embed.js"</span>
         <span class="p">data-site</span><span class="m">=</span><span class="s">"k8f2a9c1e4"</span> <span class="p">defer</span><span class="m">&gt;&lt;/</span><span class="k">script</span><span class="m">&gt;</span></pre>
         </div>
         <div class="body">
@@ -211,7 +211,7 @@
         <h3>Realtime 404 tracking</h3>
         <p>
           Every hit, with the referrer that sent it there and a 30-day trend. Fragments stripped,
-          exclusions honored, rate-limited per site.
+          exclusions honored, rate-limited per site, and exportable as CSV.
         </p>
       </div>
       <div class="card">
@@ -229,8 +229,9 @@
         ></span>
         <h3>Scheduled crawler</h3>
         <p>
-          Fetches your pages, checks every link and asset, records redirect chains, respects
-          robots.txt, and re-verifies open links so fixes resolve themselves.
+          Starts from your sitemap or homepage, checks every link and asset on up to 100 pages a
+          run, records redirect chains, respects robots.txt, and re-verifies open links so fixes
+          resolve themselves. Daily by default; turn it on per site.
         </p>
       </div>
       <div class="card">
@@ -435,7 +436,7 @@
       <pre
         class="code is-wrapped"
       ><span class="m">$</span> claude mcp add --transport http 404less \
-    https://404less.com/mcp \
+    https://your-404less.example/mcp \
     --header <span class="s">"Authorization: Bearer 404l_…"</span>
 <span class="s">✓</span> <span class="m">Added 404less · 4 tools</span>
 
@@ -557,6 +558,13 @@
           The software is MIT licensed and designed to fit the Cloudflare Workers Free plan at hobby
           scale: a few sites, thousands of hits a day. Cloudflare bills you directly if you outgrow
           the free tier; 404less has no fees of its own.
+        </div>
+      </details>
+      <details>
+        <summary>Is there a hosted version?</summary>
+        <div class="a">
+          Not right now. 404less.com runs the read-only live demo; to track your own sites, deploy
+          your own copy. It takes a few minutes and runs in your Cloudflare account.
         </div>
       </details>
       <details>

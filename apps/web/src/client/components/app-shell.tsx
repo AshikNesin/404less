@@ -298,9 +298,6 @@ function SiteSwitcher({
 /** Shown to the shared demo account: everything is visible, nothing can be changed. */
 function DemoBanner() {
   const me = useQuery(meQuery);
-  const qc = useQueryClient();
-  const logout = useAuthStore((state) => state.logout);
-  const navigate = useNavigate();
   if (!me.data?.user.demo) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2 text-[0.8125rem] md:px-8">
@@ -308,15 +305,8 @@ function DemoBanner() {
       <span className="min-w-0 flex-1 text-foreground/80">
         You’re exploring a read-only demo with sample data.
       </span>
-      <Button
-        size="sm"
-        onClick={async () => {
-          await logout();
-          qc.clear();
-          navigate("/login");
-        }}
-      >
-        Sign up free
+      <Button size="sm" asChild>
+        <a href="/self-host">Deploy your own</a>
       </Button>
     </div>
   );

@@ -29,6 +29,8 @@ export type Env = {
   MAIL_FROM?: string;
   /** "1"/"true" opens the read-only live demo at /app/demo (api/demo/demo.service.ts). Off by default. */
   DEMO_ENABLED?: string;
+  /** "0"/"false" closes sign-up: existing accounts still sign in, new emails are refused. Open by default. */
+  SIGNUP_ENABLED?: string;
   /** Static assets (dist/client): marketing site + SPA shell. Absent in unit tests and on Node. */
   ASSETS?: Fetcher;
 };
