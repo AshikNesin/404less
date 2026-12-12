@@ -74,9 +74,11 @@
           >
         </p>
         <p>
-          When it finishes, open your Worker’s URL, sign in with your email, and add your first
-          site. Without an email provider configured, the sign-in link is returned on screen (dev
-          mode) so you can get in immediately.
+          Before you sign in, add a <a class="link" href="#email">Resend API key</a>: on a public
+          URL, sign-in links only go out by email, so without the key the sign-in page answers with
+          an error. Then open your Worker’s URL, sign in with your email, and add your first site.
+          If the deploy stops on the <code>routes</code> in <code>wrangler.jsonc</code>, remove the
+          <code>404less.com</code> entries in your copy and deploy again.
         </p>
       </section>
 
@@ -85,14 +87,15 @@
         <pre
           class="code"
         ><span class="m">$</span> git clone https://github.com/AshikNesin/404less &amp;&amp; cd 404less
-<span class="m">$</span> npm install &amp;&amp; npm --prefix web install
-<span class="m">$</span> npx wrangler d1 create 404less        <span class="c"># paste database_id into wrangler.jsonc</span>
-<span class="m">$</span> npm run deploy                         <span class="c"># builds the dashboard, applies migrations, deploys</span></pre>
+<span class="m">$</span> corepack enable &amp;&amp; pnpm install    <span class="c"># Node 24</span>
+<span class="m">$</span> pnpm exec wrangler d1 create 404less  <span class="c"># paste database_id into wrangler.jsonc</span>
+<span class="m">$</span> pnpm deploy:worker                    <span class="c"># builds the dashboard and site, deploys; migrations apply on the first request</span>
+<span class="m">$</span> pnpm exec wrangler secret put RESEND_API_KEY</pre>
         <h3>Run it locally first</h3>
         <pre
           class="code"
-        ><span class="m">$</span> npm run build:web &amp;&amp; npm run dev       <span class="c"># http://127.0.0.1:8787, local D1, no account needed</span>
-<span class="m">$</span> npm test                              <span class="c"># the suite runs inside workerd against local D1</span></pre>
+        ><span class="m">$</span> pnpm dev:worker                       <span class="c"># http://127.0.0.1:8787, local D1, no account needed</span>
+<span class="m">$</span> pnpm test:worker                      <span class="c"># the suite runs inside workerd against local D1</span></pre>
       </section>
 
       <section id="email">
@@ -102,12 +105,16 @@
           <a class="link" href="https://resend.com" rel="noopener">Resend</a>, whose free tier
           covers a personal instance. Slack and Pushover digests work without it.
         </p>
-        <pre class="code"><span class="m">$</span> npx wrangler secret put RESEND_API_KEY
-<span class="m">$</span> npx wrangler secret put MAIL_FROM        <span class="c"># optional, e.g. "404less &lt;no-reply@yourdomain.com&gt;"</span></pre>
+        <pre class="code"><span class="m">$</span> pnpm exec wrangler secret put RESEND_API_KEY
+<span class="m">$</span> pnpm exec wrangler secret put MAIL_FROM  <span class="c"># optional, e.g. "404less &lt;no-reply@yourdomain.com&gt;"</span></pre>
+        <p>
+          You can also add the key in the Cloudflare dashboard: your Worker, then Settings, then
+          Variables and Secrets.
+        </p>
         <div class="callout">
-          No <code>RESEND_API_KEY</code> means dev mode: sign-in links are returned by the API
-          instead of emailed. Fine for a single-user instance behind your own domain; set the key
-          before inviting anyone else.
+          <code>RESEND_API_KEY</code> is required on any public URL. Without it, sign-in answers
+          with an error rather than handing a sign-in link to whoever asks. Only a local dev server
+          (<code>localhost</code>) shows the link on screen.
         </div>
       </section>
 
@@ -167,8 +174,9 @@
       <section id="update">
         <h2>Updating</h2>
         <p>
-          Pull the latest commit and run <code>npm run deploy</code> again. Migrations are additive
-          and apply automatically; the managed broken-links list is preserved across upgrades.
+          Pull the latest commit and run <code>pnpm deploy:worker</code> again. Migrations are
+          additive and apply automatically; the managed broken-links list is preserved across
+          upgrades.
         </p>
         <p>
           Custom domains are declared in <code>wrangler.jsonc</code> under <code>routes</code>;
