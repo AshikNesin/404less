@@ -14,7 +14,7 @@ beforeAll(async () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: "mcp@example.com" }),
   });
-  const { devLink } = await r.json();
+  const { devLink } = (await r.json()) as { devLink: string };
   const v = await SELF.fetch(devLink, { redirect: "manual" });
   cookie = (v.headers.get("set-cookie") ?? "").split(";")[0];
   const h = { "Content-Type": "application/json", cookie };
@@ -189,7 +189,7 @@ test("mcp: cross-team isolation (key from other team sees no docu.test)", async 
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: "other@example.com" }),
   });
-  const { devLink } = await r2.json();
+  const { devLink } = (await r2.json()) as { devLink: string };
   const v2 = await SELF.fetch(devLink, { redirect: "manual" });
   const cookie2 = (v2.headers.get("set-cookie") ?? "").split(";")[0];
   const h2 = { "Content-Type": "application/json", cookie: cookie2 };
@@ -224,7 +224,7 @@ test("mcp: cross-team isolation (key from other team sees no docu.test)", async 
       id: 1,
     }),
   });
-  const body = await r.json();
+  const body = (await r.json()) as { result: { content: { text: string }[] } };
   const inner = JSON.parse(body.result.content[0].text);
   expect(inner.sites.map((s: any) => s.domain)).toEqual(["other.test"]);
 });

@@ -11,6 +11,7 @@ import {
   type LinkStatus,
   type ListQuery,
 } from "../links/links.service";
+import { jsonBody } from "../../lib/body";
 import type { AppBindings } from "../../types";
 
 export const links = new Hono<AppBindings>();
@@ -83,9 +84,9 @@ links.patch("/sites/:id/links", async (c) => {
   const site = await siteForUser(c.env, c.req.param("id"), c.get("userId"), c.get("bearerTeamId"));
   if ("error" in site) return c.json({ error: site.error }, site.status as 403 | 404);
   if (site.role === "viewer") return c.json({ error: "viewers cannot triage links" }, 403);
-  const body = await c.req.json().catch(() => ({}));
-  const ids: unknown = body?.ids;
-  const status = body?.status;
+  const body = await jsonBody(c);
+  const ids = body.ids;
+  const status = body.status;
   if (
     !Array.isArray(ids) ||
     !ids.length ||
@@ -94,7 +95,7 @@ links.patch("/sites/:id/links", async (c) => {
   ) {
     return c.json({ error: "ids must be 1..100 strings" }, 400);
   }
-  if (!(LINK_STATUSES as readonly string[]).includes(status))
+  if (!(LINK_STATUSES as readonly string[]).includes(status as string))
     return c.json({ error: "status must be open|resolved|ignored" }, 400);
   const changed = await setLinkStatus(c.env, site.site.id, ids as string[], status as LinkStatus);
   return c.json({ ok: true, changed });

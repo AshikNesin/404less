@@ -1,6 +1,6 @@
 import {
   type AuthenticationResponseJSON,
-  type AuthenticatorTransportFuture,
+  type AuthenticatorTransport,
   type RegistrationResponseJSON,
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -11,8 +11,8 @@ import { config } from "../config";
 import type { Passkey } from "../database";
 import type { PasskeyKind } from "./passkey.schema";
 
-function transports(passkey: Passkey): AuthenticatorTransportFuture[] {
-  return passkey.transports as AuthenticatorTransportFuture[];
+function transports(passkey: Passkey): AuthenticatorTransport[] {
+  return passkey.transports as AuthenticatorTransport[];
 }
 
 export async function generatePasskeyRegistrationOptions(
@@ -50,14 +50,18 @@ export async function verifyPasskeyRegistration(
   });
 }
 
-export async function generatePasskeyAuthenticationOptions(userPasskeys: Passkey[] = []) {
+/**
+ * Options for signing in with a passkey. No `allowCredentials`: the browser
+ * offers the discoverable credentials it holds for the site. Listing one
+ * user's passkeys here would tell an unauthenticated caller, by email, whether
+ * an account exists and uses passkeys.
+ */
+export async function generatePasskeyAuthenticationOptions() {
   return generateAuthenticationOptions({
     rpID: config.passkey.rpId,
-    allowCredentials: userPasskeys.map((passkey) => ({
-      id: passkey.credentialId,
-      type: "public-key",
-      transports: transports(passkey),
-    })),
+    // Always an empty list, never omitted: the response has the same shape
+    // whichever account, if any, the caller has in mind.
+    allowCredentials: [],
     userVerification: "preferred",
   });
 }

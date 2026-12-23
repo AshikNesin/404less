@@ -1,4 +1,4 @@
-import type { R2Bucket, R2Object } from "@cloudflare/workers-types";
+import type { R2Bucket, R2ListOptions, R2Object } from "@cloudflare/workers-types";
 import {
   bodyContentType,
   bodyToBytes,
@@ -41,6 +41,16 @@ export function r2Storage(bucket: R2Bucket): StorageAdapter {
       return { object: toObject(object), bytes: new Uint8Array(await object.arrayBuffer()) };
     },
 
+    async stream(key: string) {
+      const object = await bucket.get(key);
+      if (!object) return null;
+      // The binding's body stream, read chunk by chunk: never `arrayBuffer()`.
+      return {
+        object: toObject(object),
+        body: object.body as unknown as ReadableStream<Uint8Array>,
+      };
+    },
+
     async head(key: string) {
       const object = await bucket.head(key);
       return object ? toObject(object) : null;
@@ -52,13 +62,12 @@ export function r2Storage(bucket: R2Bucket): StorageAdapter {
     },
 
     async list(options: ListOptions = {}): Promise<ListResult> {
-      const listOptions = {
+      const listOptions: R2ListOptions = {
         prefix: options.prefix,
         delimiter: options.delimiter,
         cursor: options.cursor,
         limit: Math.min(options.limit ?? MAX_LIST_LIMIT, MAX_LIST_LIMIT),
-        // Without it, listed objects carry no content type. The runtime supports
-        // it; the default (oldest compat date) typings do not declare it.
+        // Without it, listed objects carry no content type.
         include: ["httpMetadata"],
       };
       const page = await bucket.list(listOptions);
@@ -72,7 +81,10 @@ export function r2Storage(bucket: R2Bucket): StorageAdapter {
     async copy(from: string, to: string) {
       const source = await bucket.get(from);
       if (!source) throw new Error(`Object not found: ${from}`);
-      await bucket.put(to, await source.arrayBuffer(), {
+      // Hand `put` the body's stream: R2 streams it from object to object.
+      // Reading it with `arrayBuffer()` first would hold the whole object in
+      // memory, which a large one cannot fit in a Workers isolate.
+      await bucket.put(to, source.body, {
         httpMetadata: source.httpMetadata,
         customMetadata: source.customMetadata,
       });

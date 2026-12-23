@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { getMailer } from "../../lib/mailer";
 import { getCookie } from "hono/cookie";
 import { newId, now, SESSION_COOKIE, signSession, verifySession } from "../../lib/auth";
+import { jsonBody } from "../../lib/body";
 import type { Env } from "../../types";
 import { eq, lt } from "drizzle-orm";
 import { authRateLimiter } from "@groot/core/middlewares/rate-limit.middleware";
@@ -46,7 +47,7 @@ const magicRateLimit: MiddlewareHandler = async (c, next) => {
 };
 
 auth.post("/magic", magicRateLimit, async (c) => {
-  const { email } = await c.req.json().catch(() => ({ email: null }));
+  const { email } = await jsonBody(c);
   if (
     !email ||
     typeof email !== "string" ||

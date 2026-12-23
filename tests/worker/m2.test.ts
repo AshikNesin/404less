@@ -13,7 +13,7 @@ beforeAll(async () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: "m2@example.com" }),
   });
-  const { devLink } = await r.json();
+  const { devLink } = (await r.json()) as { devLink: string };
   const v = await SELF.fetch(devLink, { redirect: "manual" });
   cookie = (v.headers.get("set-cookie") ?? "").split(";")[0];
 

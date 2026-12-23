@@ -15,7 +15,7 @@ import { InstallSnippet } from "./install-snippet";
 import type { Overview, Site } from "../../lib/types";
 import { cn } from "../../lib/utils";
 
-export function setupSteps(site: Site, overview: Overview) {
+function setupSteps(site: Site, overview: Overview) {
   return [
     {
       key: "install",

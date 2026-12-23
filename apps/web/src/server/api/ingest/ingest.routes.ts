@@ -5,6 +5,7 @@ import { recordVisitorHit, suggestFor } from "../links/links.service";
 import { siteOrigin } from "../crawl/crawl.service";
 import { urlMatchesPattern } from "../../lib/suggest";
 import { isAlwaysIgnored } from "../../lib/ignored-urls";
+import { jsonBody } from "../../lib/body";
 import type { Env } from "../../types";
 import { eq } from "drizzle-orm";
 import { db, notFoundEvents, websites } from "../../db";
@@ -14,12 +15,12 @@ import { isDemoSite } from "../demo/demo.service";
 export const ingest = new Hono<{ Bindings: Env }>();
 
 /** A "not found" page title; the same test the embed uses to detect a 404 page. */
-export const NOT_FOUND_TITLE =
+const NOT_FOUND_TITLE =
   /(^|\D)404(\D|$)|not\s+found|page\s+(doesn.?t|does\s+not|could\s+not\s+be|cannot\s+be)\s+(exist|be\s+found|found)/i;
 
 ingest.post("/track", async (c) => {
-  const body = await c.req.json().catch(() => null);
-  if (!body?.siteKey || !body?.url || typeof body.url !== "string")
+  const body = await jsonBody(c);
+  if (!body.siteKey || !body.url || typeof body.url !== "string")
     return c.json({ error: "bad request" }, 400);
   const site = await db
     .select({

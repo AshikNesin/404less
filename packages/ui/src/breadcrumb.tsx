@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Slot } from "radix-ui";
+import { useRender } from "@base-ui/react/use-render";
+import { mergeProps } from "@base-ui/react/merge-props";
 
 import { cn } from "./lib/utils";
 import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
@@ -33,22 +34,18 @@ function BreadcrumbItem({ className, ...props }: React.ComponentProps<"li">) {
   );
 }
 
-function BreadcrumbLink({
-  asChild,
-  className,
-  ...props
-}: React.ComponentProps<"a"> & {
-  asChild?: boolean;
-}) {
-  const Comp = asChild ? Slot.Root : "a";
-
-  return (
-    <Comp
-      data-slot="breadcrumb-link"
-      className={cn("transition-colors hover:text-foreground", className)}
-      {...props}
-    />
-  );
+function BreadcrumbLink({ className, render, ...props }: useRender.ComponentProps<"a">) {
+  return useRender({
+    defaultTagName: "a",
+    render,
+    props: mergeProps<"a">(
+      {
+        "data-slot": "breadcrumb-link",
+        className: cn("transition-colors hover:text-foreground", className),
+      } as React.ComponentProps<"a">,
+      props,
+    ),
+  });
 }
 
 function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
@@ -91,7 +88,49 @@ function BreadcrumbEllipsis({ className, ...props }: React.ComponentProps<"span"
   );
 }
 
+type BreadcrumbLinks = React.ReactElement | false | null | undefined | readonly BreadcrumbLinks[];
+
+function crumbLinks(children: BreadcrumbLinks, prefix = ""): React.ReactElement[] {
+  return React.Children.toArray(children)
+    .filter(React.isValidElement<{ children?: BreadcrumbLinks }>)
+    .flatMap((link) =>
+      link.type === React.Fragment
+        ? crumbLinks(link.props.children, `${prefix}${link.key}`)
+        : [
+            <BreadcrumbItem key={`${prefix}${link.key}`}>
+              <BreadcrumbLink render={link} />
+            </BreadcrumbItem>,
+          ],
+    );
+}
+
+/**
+ * A breadcrumb trail. Each child is one ancestor crumb, a link or button
+ * element (`<Link to="/jobs">Jobs</Link>`), and `page` is the current page.
+ * It places the list items and separators.
+ */
+function Breadcrumbs({ children, page }: { children?: BreadcrumbLinks; page?: React.ReactNode }) {
+  const items = crumbLinks(children);
+  if (page != null && typeof page !== "boolean") {
+    items.push(
+      <BreadcrumbItem key="page">
+        <BreadcrumbPage>{page}</BreadcrumbPage>
+      </BreadcrumbItem>,
+    );
+  }
+  return (
+    <Breadcrumb>
+      <BreadcrumbList>
+        {items.flatMap((item, index) =>
+          index === 0 ? [item] : [<BreadcrumbSeparator key={`separator${item.key}`} />, item],
+        )}
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
+}
+
 export {
+  Breadcrumbs,
   Breadcrumb,
   BreadcrumbList,
   BreadcrumbItem,

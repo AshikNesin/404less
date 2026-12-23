@@ -12,7 +12,7 @@ import {
 } from "../lib/notify";
 import { getMailer } from "../lib/mailer";
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
+import { openD1 } from "../db/d1";
 import { alertChannels, alerts, websites } from "../db/schema";
 import type { Env } from "../types";
 
@@ -65,7 +65,7 @@ export class DigestDO extends DurableObject<Env> {
 
   /** Durable Objects run outside the app's boot: their own Drizzle handle over the binding. */
   private db() {
-    return drizzle(this.env.DB as never);
+    return openD1(this.env.DB);
   }
 
   /** The site's digest window (digest_minutes, 5–1440), read once per window. */

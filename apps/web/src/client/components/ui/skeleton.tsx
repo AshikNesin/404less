@@ -13,7 +13,7 @@ export function TableSkeleton({ rows = 4, cols = 3 }: { rows?: number; cols?: nu
 }
 
 /** A row of stat tiles: a small label over a large value. */
-export function StatGridSkeleton({ count = 4 }: { count?: number }) {
+function StatGridSkeleton({ count = 4 }: { count?: number }) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-busy>
       {Array.from({ length: count }).map((_, i) => (

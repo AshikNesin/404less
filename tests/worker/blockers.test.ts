@@ -6,7 +6,6 @@ import {
   createExecutionContext,
   waitOnExecutionContext,
 } from "cloudflare:test";
-import worker from "../../apps/web/src/server/entry.worker";
 import { scheduled as scheduledHandler } from "../../apps/web/src/server/worker/cron";
 import { parseRobots } from "../../apps/web/src/server/api/crawl/robots";
 import { beforeAll, expect, test } from "vitest";
@@ -22,7 +21,7 @@ beforeAll(async () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: "blk@example.com" }),
   });
-  const { devLink } = await r.json();
+  const { devLink } = (await r.json()) as { devLink: string };
   const v = await SELF.fetch(devLink, { redirect: "manual" });
   cookie = (v.headers.get("set-cookie") ?? "").split(";")[0];
   const h = { "Content-Type": "application/json", cookie };
@@ -104,7 +103,7 @@ test("retention: nightly cron prunes old events", async () => {
 
   const ctrl = createScheduledController({ scheduledTime: new Date(0), cron: "17 3 * * *" });
   const ctx = createExecutionContext();
-  await scheduledHandler(ctrl, env as never, ctx);
+  await scheduledHandler(ctrl, env as never, ctx as never);
   await waitOnExecutionContext(ctx);
 
   const ev = (await (

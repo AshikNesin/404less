@@ -3,7 +3,7 @@
 // did under TanStack Router; these resolve them against the router's
 // basename (/app) so links, active state and navigation stay in one place.
 import { forwardRef, useCallback } from "react";
-import { Link as RouterLink, useLocation, useMatch, useNavigate } from "react-router-dom";
+import { Link as RouterLink, useMatch, useNavigate } from "react-router-dom";
 
 /** The SPA's mount point; the marketing site owns everything else. */
 export const BASENAME = "/app";
@@ -27,7 +27,7 @@ export function resolvePath(to: string, params?: Params): string {
   return stripped || "/";
 }
 
-export function searchString(search?: Search): string {
+function searchString(search?: Search): string {
   if (!search) return "";
   const p = new URLSearchParams();
   for (const [key, value] of Object.entries(search)) {
@@ -37,7 +37,7 @@ export function searchString(search?: Search): string {
   return s ? `?${s}` : "";
 }
 
-export function href({ to, params, search, hash }: To): string {
+function href({ to, params, search, hash }: To): string {
   return `${resolvePath(to, params)}${searchString(search)}${hash ? `#${hash}` : ""}`;
 }
 
@@ -76,10 +76,4 @@ export function useAppNavigate() {
     (dest: To & { replace?: boolean }) => navigate(href(dest), { replace: dest.replace }),
     [navigate],
   );
-}
-
-/** The current path as the public URL shows it (with the /app prefix). */
-export function usePublicPathname(): string {
-  const { pathname } = useLocation();
-  return pathname === "/" ? BASENAME : `${BASENAME}${pathname}`;
 }

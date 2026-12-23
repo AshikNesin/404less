@@ -29,7 +29,7 @@ import {
 } from "../../db";
 
 export const DEMO_USER_ID = "demo-user";
-export const DEMO_EMAIL = "demo@404less.com";
+const DEMO_EMAIL = "demo@404less.com";
 const DEMO_TEAM_ID = "demo-team";
 export const DEMO_SITE_ID = "demo-site-docs";
 const DEMO_MARKETING_ID = "demo-site-marketing";
@@ -94,7 +94,7 @@ export async function ensureDemoData(at: number = Date.now()): Promise<void> {
 }
 
 /** Wipe the demo team's data and write it again, relative to `at`. */
-export async function seedDemo(at: number): Promise<void> {
+async function seedDemo(at: number): Promise<void> {
   const rand = mulberry32(404);
   const stmts: BatchItem<"sqlite">[] = [];
 

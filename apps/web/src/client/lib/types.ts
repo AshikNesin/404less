@@ -22,7 +22,7 @@ export type Site = {
   last_hit_at: number | null;
 };
 
-export type BrokenLink = {
+type BrokenLink = {
   id: string;
   website_id: string;
   url: string;
@@ -51,7 +51,7 @@ export type LinksPage = {
   limit: number;
 };
 
-export type Suggestion = { url: string; title: string | null; score: number };
+type Suggestion = { url: string; title: string | null; score: number };
 
 export type LinkDetail = {
   link: Omit<BrokenLink, "source_pages">;
@@ -126,15 +126,6 @@ export type KnownUrlStats = {
   last_added: number | null;
 };
 
-export type Event = {
-  id: string;
-  url: string;
-  referrer: string | null;
-  user_agent: string | null;
-  ts: number;
-  title?: string | null;
-};
-
 export type Channel = {
   id: string;
   type: "slack" | "pushover" | "email";
@@ -143,7 +134,7 @@ export type Channel = {
   created_at: number;
 };
 
-export type Team = {
+type Team = {
   id: string;
   name: string;
   owner_user_id: string;

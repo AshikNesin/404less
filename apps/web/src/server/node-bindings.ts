@@ -10,7 +10,7 @@ import type { Env } from "./types";
  * - RATELIMIT: the RateLimiterDO's fixed window (500 events/site/hour), in memory.
  * - DIGEST: logs the event instead of buffering and alerting.
  */
-export function createNodeBindings(vars: Record<string, string | undefined> = process.env): Env {
+export function createNodeBindings(vars: Record<string, string | undefined>): Env {
   const env = {
     ...stringVars(vars),
     RATELIMIT: namespace(rateLimiter()),

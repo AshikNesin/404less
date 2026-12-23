@@ -22,7 +22,7 @@ beforeAll(async () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: "m4@example.com" }),
   });
-  const { devLink } = await r.json();
+  const { devLink } = (await r.json()) as { devLink: string };
   const v = await SELF.fetch(devLink, { redirect: "manual" });
   cookie = (v.headers.get("set-cookie") ?? "").split(";")[0];
   const h = { "Content-Type": "application/json", cookie };
@@ -242,7 +242,7 @@ test("the cron tick starts runs for sites with crawling on once they are due", a
   const cron = async () => {
     const ctrl = createScheduledController({ scheduledTime: new Date(0), cron: "* * * * *" });
     const ctx = createExecutionContext();
-    await scheduledHandler(ctrl, env as never, ctx);
+    await scheduledHandler(ctrl, env as never, ctx as never);
     await waitOnExecutionContext(ctx);
   };
   const setRun = (enabled: number, lastCrawlAt: number) =>

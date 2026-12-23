@@ -79,7 +79,7 @@ export function siteOrigin(domain: string): string {
 }
 
 /** Pages to start from: known URLs (sitemap/crawl) or the homepage. */
-export async function seedUrls(env: Env, site: CrawlSiteRow): Promise<string[]> {
+async function seedUrls(env: Env, site: CrawlSiteRow): Promise<string[]> {
   const known = await db
     .select({ url: knownUrls.url })
     .from(knownUrls)
@@ -315,16 +315,14 @@ export async function fetchPage(
 
   await recordSources(site.id, url, title, found);
   await queueTasks(site.id, [
-    ...[...found].map(
-      ([target, anchor]): NewTask => ({
-        kind: "link",
-        url: target,
-        source_url: url,
-        source_title: title,
-        anchor,
-        found_on_page: 1,
-      }),
-    ),
+    ...[...found].map(([target, anchor]): NewTask => ({
+      kind: "link",
+      url: target,
+      source_url: url,
+      source_title: title,
+      anchor,
+      found_on_page: 1,
+    })),
     ...pages.map((page): NewTask => ({ kind: "page", url: page, depth: depth + 1 })),
   ]);
   return pages.length;

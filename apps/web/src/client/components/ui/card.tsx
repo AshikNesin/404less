@@ -1,14 +1,7 @@
 // Card: @groot/ui's Card. `size="lg"` (404less's roomy card) maps to the default size.
 import { Card as GrootCard } from "@groot/ui/card";
 
-export {
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@groot/ui/card";
+export { CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
 
 export function Card({
   size,

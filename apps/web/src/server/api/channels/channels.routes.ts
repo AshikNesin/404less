@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { newId, now } from "../../lib/auth";
 import { validateChannelConfig, type ChannelType } from "../../lib/notify";
+import { jsonBody } from "../../lib/body";
 import type { AppBindings, Env } from "../../types";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { alertChannels, alerts, batch, db, teamMembers, websites } from "../../db";
@@ -51,13 +52,13 @@ channels.post("/teams/:teamId/channels", async (c) => {
   if (!role) return c.json({ error: "not found" }, 404);
   if (role === "viewer") return c.json({ error: "viewers cannot manage channels" }, 403);
 
-  const body = await c.req.json().catch(() => ({}));
-  const type = body?.type as ChannelType;
+  const body = await jsonBody(c);
+  const type = body.type as ChannelType;
   if (!["slack", "pushover", "email"].includes(type)) return c.json({ error: "invalid type" }, 400);
-  const config = validateChannelConfig(type, body?.config);
+  const config = validateChannelConfig(type, body.config);
   if (!config) return c.json({ error: "invalid config for " + type }, 400);
   const name =
-    typeof body?.name === "string" && body.name.trim() ? body.name.trim().slice(0, 100) : type;
+    typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 100) : type;
 
   const id = newId();
   await db.insert(alertChannels).values({
@@ -78,8 +79,8 @@ channels.patch("/teams/:teamId/channels/:id", async (c) => {
   const role = await teamRole(c.env, teamId, c.get("userId"), c.get("bearerTeamId"));
   if (!role) return c.json({ error: "not found" }, 404);
   if (role === "viewer") return c.json({ error: "viewers cannot manage channels" }, 403);
-  const body = await c.req.json().catch(() => ({}));
-  if (typeof body?.enabled === "boolean") {
+  const body = await jsonBody(c);
+  if (typeof body.enabled === "boolean") {
     await db
       .update(alertChannels)
       .set({ enabled: body.enabled ? 1 : 0 })

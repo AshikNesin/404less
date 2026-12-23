@@ -1,5 +1,573 @@
 # @groot/shell
 
+## 3.3.0
+
+### Minor Changes
+
+- [#181](https://github.com/AshikNesin/groot/pull/181) [`63e6b2c`](https://github.com/AshikNesin/groot/commit/63e6b2ca5bf6b38abe3996e84e52cfa9817e48d3) Thanks [@AshikNesin](https://github.com/AshikNesin)! - feat(core, shell): a remote MCP server out of the box, with OAuth 2.1 and API keys
+  
+  Every app now serves the Model Context Protocol at `/mcp` over Streamable HTTP
+  (the 2026-07-28 revision: no sessions, `server/discover`), with 2025-era
+  clients served statelessly unless `config.mcp.legacyClients` is off. There is
+  no HTTP+SSE transport. `createMcpRoutes({ server })` in
+  `@groot/core/mcp/mcp.routes` mounts it; the app registers tools in
+  `apps/web/src/server/mcp/server.ts` (todo tools and `whoami` ship as examples).
+  
+  Clients sign in through a built-in OAuth 2.1 authorization server (PKCE S256,
+  Client ID Metadata Documents, dynamic client registration, RFC 8707
+  resources, RFC 9207 `iss`, rotating refresh tokens, revocation, RFC 9728 and
+  RFC 8414 discovery) with a consent page at `/connect`, or with an API key
+  (`Authorization: Bearer groot_sk_…`). Settings gains an MCP section: the
+  endpoint URL, API keys, and connected apps. New tables `api_keys`,
+  `oauth_clients` and `oauth_grants` come with migration `0008`. Workers route
+  `/mcp`, `/oauth/*` and `/.well-known/*` to the Worker (`run_worker_first`).
+
+- [#183](https://github.com/AshikNesin/groot/pull/183) [`e043e05`](https://github.com/AshikNesin/groot/commit/e043e051dc111145eec037d4277422c963a07680) Thanks [@AshikNesin](https://github.com/AshikNesin)! - feat(core, shell): download a storage folder as a streamed ZIP
+  
+  `GET /api/v1/storage/folders/download?folderPath=docs/` returns the folder
+  (sub-folders and empty folders included) as a ZIP, or the whole bucket when
+  `folderPath` is omitted. The archive is streamed: each file is opened when the
+  archive reaches it and copied through chunk by chunk, so memory holds one
+  chunk, not the folder, on Node and Workers alike. Entries are stored, not
+  deflated (no CPU cost), so `Content-Length` is exact and browsers show
+  progress. Classic ZIP limits apply: 65,535 entries and 4 GiB (`413` past them).
+  
+  `StorageAdapter` gains an optional `stream(key)`, implemented by all three
+  adapters; `openStream(adapter, key)` falls back to `get` for an adapter
+  without it, so custom adapters keep working unchanged. Folder rows in the
+  storage page gain a "Download" action that lets the browser stream the ZIP
+  straight to disk. `buildUrl` is now exported from `@groot/shell/lib/api`.
+
+### Patch Changes
+
+- [#187](https://github.com/AshikNesin/groot/pull/187) [`73cbd66`](https://github.com/AshikNesin/groot/commit/73cbd6615058edb5877aa02a13cf0a902c8e5d39) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix: clear React Doctor findings that have a local fix
+  
+  The jobs table splits its empty, error, and loading states out of the list component. The shell account menu is its own component, and the code editor keeps one empty link-range list so its extension memo is stable. A command-menu row resolves its data outside the row component. Dialog, alert dialog, tabs, tooltip, the fluid highlight, and the command menu render Motion through `m` inside `LazyMotion`. Dialog tests name the dialog with `DialogTitle`.
+
+- [#189](https://github.com/AshikNesin/groot/pull/189) [`93e2b8b`](https://github.com/AshikNesin/groot/commit/93e2b8bfee10a6a85f4eefc4d955108ed5020bb8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - feat(shell): remove User ID field from Account settings
+  
+  Remove the User ID display field from `AccountSettings` (switching the grid from
+  3 columns to 2 so Name and Email fill the row) and drop the corresponding "User
+  ID" entry from the Account section's settings search index.
+
+- [#186](https://github.com/AshikNesin/groot/pull/186) [`609680b`](https://github.com/AshikNesin/groot/commit/609680b7c83a59ba6005a03814a8aee961592f51) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix(shell): save the folder ZIP from a blob
+  
+  After checking the response, the storage page still handed the folder ZIP
+  URL to the browser to download, and in some browsers that did nothing.
+  `downloadFolder()` now reads the archive from the one request it makes and
+  saves it through a blob URL, as `downloadFile()` does, with a "Downloaded"
+  toast; errors still reject. `storageApi.folderZip()` is new. Blob URLs are
+  revoked after a delay instead of at once. Removes `apiClient.getResponse()`,
+  added in the previous patch and now unused.
+
+- [#185](https://github.com/AshikNesin/groot/pull/185) [`ef0bba7`](https://github.com/AshikNesin/groot/commit/ef0bba79796684a570f919f6ee6dca5b0762685b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix(shell): folder ZIP download reports server errors
+  
+  The storage page handed the folder ZIP URL straight to the browser through a
+  link, so an error response (404, a 429 from the storage rate limiter, a 500)
+  was saved as `download.json` with no message on the page. `downloadFolder()`
+  now requests the ZIP first: on an error it rejects with the `ApiError`, shown
+  as a "Download failed" toast, and saves nothing; on success it cancels that
+  read and hands the URL to the browser, which still streams the archive to
+  disk. `downloadFolder()` now returns a promise. `apiClient.getResponse()` is
+  new: a GET whose body the caller reads or cancels.
+- Updated dependencies [[`ba7d9f5`](https://github.com/AshikNesin/groot/commit/ba7d9f56eda61bc5509d0fcf0ff3bde0b9b4a95b), [`7c139b7`](https://github.com/AshikNesin/groot/commit/7c139b75e4e0e1185d98c9870a88686ca4b2a6d2), [`1dfb13a`](https://github.com/AshikNesin/groot/commit/1dfb13aa5f8d6d8af7e5178754e7b1969a652c65), [`63e6b2c`](https://github.com/AshikNesin/groot/commit/63e6b2ca5bf6b38abe3996e84e52cfa9817e48d3), [`73cbd66`](https://github.com/AshikNesin/groot/commit/73cbd6615058edb5877aa02a13cf0a902c8e5d39), [`e043e05`](https://github.com/AshikNesin/groot/commit/e043e051dc111145eec037d4277422c963a07680), [`4484f60`](https://github.com/AshikNesin/groot/commit/4484f60845e773665bdf9ee7a2c86b5ecdc5d005)]:
+  - @groot/core@2.5.0
+  - @groot/ui@2.0.1
+
+## 3.2.1
+
+### Patch Changes
+
+- [`79ccaca`](https://github.com/AshikNesin/groot/commit/79ccaca0fc84d56eae4bdfd01e4a617ad99ec7e9) Thanks [@claude](https://github.com/claude)! - feat(ui)!: move every UI primitive onto Base UI and drop Radix
+  
+  `@groot/ui` and the vendored Fluid components now run on `@base-ui/react`
+  (ADR 0005). Composition uses `render` instead of `asChild`; run
+  `pnpm exec tsx scripts/codemods/as-child-to-render.ts --tags=DialogTrigger,Button,…`
+  over app code after syncing. `TooltipProvider` takes `delay` instead of
+  `delayDuration`, and styles key off Base UI's `data-open`, `data-checked`,
+  `data-active` and `--anchor-width` instead of `data-state` and `--radix-*`.
+  `@groot/ui` adds `switch`, `collapsible`, `toggle-group`, `search-select`,
+  `item` and `context-menu`. Lint R10 keeps primitive imports inside
+  `packages/ui`. `FormField` types its child input instead of casting to `any`,
+  and hotkeys see the real target inside shadow DOM.
+
+- [`5f7e28f`](https://github.com/AshikNesin/groot/commit/5f7e28f8f0eb5f84d0013f9724a93ad1a420eca4) Thanks [@claude](https://github.com/claude)! - fix(shell): report a failed sign-out, and show unknown storage dates as "-"
+  
+  Signing out still ends the local session when the server call fails, but
+  `logout()` now rejects on a network error or 5xx (a 4xx still resolves), and
+  `useSignOut` shows a "Sign out failed" toast, since the server session may
+  still be active. `FileInfo.lastModified` is `string | null`: folders, and
+  files whose adapter gives no mtime, are `null` instead of the 1970 epoch, and
+  the storage page shows "-" for them. The storage page hides its folder trail
+  at the root. Login and Setup validate with `loginSchema` and
+  `createUserSchema` from `@groot/core/auth/auth.schema` instead of copies. The
+  migrations guide notes two SQLite table-rebuild traps, and
+  `check-design-tokens` resolves the repo root with `fileURLToPath`.
+- Updated dependencies [[`79ccaca`](https://github.com/AshikNesin/groot/commit/79ccaca0fc84d56eae4bdfd01e4a617ad99ec7e9), [`cdedcb9`](https://github.com/AshikNesin/groot/commit/cdedcb9e397c9001580936a1ba97701152b42d22), [`5f7e28f`](https://github.com/AshikNesin/groot/commit/5f7e28f8f0eb5f84d0013f9724a93ad1a420eca4)]:
+  - @groot/ui@2.0.0
+  - @groot/core@2.4.1
+
+## 3.2.0
+
+### Minor Changes
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The jobs API (`/api/v1/jobs`) is admin-only. Its own comment called it an admin
+  API, but it only required a session, so any signed-in user could create jobs
+  with arbitrary payloads, overwrite schedules and purge the queue. Every route
+  now answers `403` to a session that is not an admin.
+  
+  Users gain an `isAdmin` column. It is read from the database row on every
+  request, never from the session token, so promoting or demoting an account
+  takes effect at once. `requireAdmin` (`@groot/core/session`) is the guard, and
+  `jobRoutes` applies it itself, so any app that mounts it is covered.
+  
+  - The first account (first-run setup) is an admin. On an existing install the
+    migration promotes the lowest-id account, so someone can still open the
+    dashboard after upgrading.
+  - `SessionUser` and `/auth/me` include `isAdmin`.
+  - A `NavDestination` can be `adminOnly`: `useShellConfig()` hides it from
+    non-admins in the sidebar, the account menu and ⌘K, and
+    `<ProtectedRoute adminOnly>` keeps them off the page. The Jobs page is marked
+    this way in the app.
+
+### Patch Changes
+
+- [#173](https://github.com/AshikNesin/groot/pull/173) [`941d0fd`](https://github.com/AshikNesin/groot/commit/941d0fdc04c78614fb9ecd430b36db80e56bf6dd) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix: make the remaining implicit state machines explicit, and index them all
+  
+  - shell: `/login` runs one sign-in at a time. While a password or passkey
+    sign-in runs, its button shows that it is busy and the other method is
+    disabled, so a double click no longer starts a second WebAuthn prompt (which
+    the browser refuses with an error toast).
+  - shell: `CodeMirrorEditor` loads as `loading`, then `ready` or `failed`. When
+    its chunks fail to load (a dropped connection, or a deploy under an open
+    tab) it renders a plain text field that still edits the value, where it
+    used to stay blank.
+  - jobs: the bulk "Rerun N" button counts and sends only the selected jobs the
+    job state machine allows to re-run (completed and failed); with none it is
+    disabled and says why. It used to send every selected job, and the server
+    refused the rest.
+  - jobs: the runner's tick is one tagged slot (`idle`, or `running` with a
+    `rerun` flag) instead of two fields that had to agree. Behaviour is
+    unchanged.
+  - web: the Node process moves from `serving` to `draining` on the first
+    SIGTERM/SIGINT. A second signal during the drain now exits at once, where it
+    used to start a second shutdown that cut the first one short.
+  - docs: `docs/reference/state-machines.md` lists every state machine with its
+    states, the file that moves it and the test that pins it.
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`05e6aef`](https://github.com/AshikNesin/groot/commit/05e6aefa150ed6dba7beb5c4a77ad518089dd8d9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Smaller fixes, each with a test that failed before it.
+  
+  - **R2 `copy()` no longer reads the whole source object into memory.** It
+    called `arrayBuffer()` before writing, which a large object cannot fit in a
+    Workers isolate. It now hands `put` the source's stream, which R2 streams
+    from object to object.
+  - **Updating or deleting a todo answers `404` when the row is gone.** Each did
+    an existence check and then the write; a todo deleted in between produced a
+    `200` with no data. The write is the check now: an empty `RETURNING` is the
+    `404`.
+  - **A pending `confirm()` settles when `ConfirmProvider` unmounts.** Whoever
+    awaited it was left waiting for ever, so the code after the `await`, its
+    `finally` blocks included, never ran. It resolves `false`.
+  - **The settings page keeps its prefix on a redirect.** For a section with an
+    encoded slash (`/settings/a%2Fb`) the splat param decodes to two segments
+    while the pathname has one, and the redirect went to `/account` instead of
+    `/settings/account`. The pathname is now counted decoded. A pathname that is
+    not valid percent-encoding is counted as it is.
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68) Thanks [@AshikNesin](https://github.com/AshikNesin)! - "View" on the Storage page no longer runs script from an uploaded file. It
+  opened the file through a same-origin `blob:` URL, which dropped the
+  `Content-Disposition: attachment` the download route sets for HTML, SVG, XML
+  and JavaScript, so an uploaded `.html` ran its script with the viewer's
+  session. Such files now open as plain text. The rule for which types are
+  active is `isActiveContentType` in `@groot/core/storage/storage.schema`, shared
+  by the route and the client.
+- Updated dependencies [[`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68), [`8fe9496`](https://github.com/AshikNesin/groot/commit/8fe949668a6a34e1710b9378683ecc03cf1ca843), [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68), [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68), [`66f6efb`](https://github.com/AshikNesin/groot/commit/66f6efb5c9af1c643025dc566ff5fc8e67037713), [`651e710`](https://github.com/AshikNesin/groot/commit/651e71005e9a9b2abc510b0a95b37611015b692d), [`23f14f6`](https://github.com/AshikNesin/groot/commit/23f14f6b843093bd06521bde13cbf592aee4127b), [`05e6aef`](https://github.com/AshikNesin/groot/commit/05e6aefa150ed6dba7beb5c4a77ad518089dd8d9), [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68)]:
+  - @groot/core@2.4.0
+  - @groot/ui@1.3.1
+
+## 3.1.0
+
+### Minor Changes
+
+- [#171](https://github.com/AshikNesin/groot/pull/171) [`3717cbe`](https://github.com/AshikNesin/groot/commit/3717cbe2237c3fe2c980496561dd31dbf42a5668) Thanks [@emeeran](https://github.com/emeeran)! - fix: tighten the implicit state machines in auth, passkeys, jobs and todos
+  
+  - core: deleting a passkey is one compare-and-set statement, so two
+    concurrent deletes can no longer remove a user's last passkey. Passkey
+    challenges record what they were issued for: a sign-in challenge no longer
+    verifies a registration, and a registration challenge verifies only for the
+    user it was issued to.
+  - jobs: every move back to `created` clears `startedAt` and `completedAt`, so a
+    resumed job no longer shows a start time. Every job delete goes through
+    `deleteJobsWhere`, which drops the job's logs with it. `stop()` drops a
+    re-run the in-flight tick asked for.
+  - shell: `selectAuthStatus(state)` reads the session as one value (`unknown`,
+    `signedOut`, `signedIn`). A failed sign-in no longer signs a signed-in user
+    out locally, a `checkAuth()` answer that arrives after a sign-in is dropped,
+    and `/login` waits for the setup check instead of flashing its form.
+  - web: todos gain `completedAt` (migration `0002_todo_completed_at` backfills
+    it from `updatedAt`), and `todo-cleanup` ages done todos by it, so editing a
+    done todo no longer restarts its cleanup clock.
+    A `PUT /todos/:id` that leaves out `completed` no longer reopens a done
+    todo: `updateTodoSchema` stopped inheriting `completed`'s default.
+
+### Patch Changes
+
+- Updated dependencies [[`3717cbe`](https://github.com/AshikNesin/groot/commit/3717cbe2237c3fe2c980496561dd31dbf42a5668), [`5602ce2`](https://github.com/AshikNesin/groot/commit/5602ce274942bf678317547e339d15ac24cf58a9)]:
+  - @groot/core@2.3.0
+
+## 3.0.0
+
+### Major Changes
+
+- [#165](https://github.com/AshikNesin/groot/pull/165) [`d58c2a8`](https://github.com/AshikNesin/groot/commit/d58c2a833a71bf8047b257f9bc9e9336a3cebd80) Thanks [@AshikNesin](https://github.com/AshikNesin)! - feat(shell): one storage browser module, `useStorageBrowser()`
+  
+  The Storage page's state and handlers lived in `useStorageActions()`, which
+  returned 25 members to its one caller, and had two bugs: the file selection
+  was cleared only when the page itself navigated, so after a link reset
+  `?path` "Delete N files?" deleted files from a folder no longer on screen; and
+  a single-file delete neither confirmed nor left the selection.
+  
+  - `useStorageBrowser({ onView? })` (`@groot/shell/pages/storage/hooks/useStorageBrowser`)
+    returns `{ files, isLoading, path, crumbs, selection, dialog, actions, fileActions, pending }`.
+    The selection is derived from the listing on screen and forgotten on a
+    folder change. Every operation runs through `useAction`, so each confirms
+    (single-file delete included), toasts and invalidates the same way.
+  - `fileActions(file)` is one list of actions that `DesktopFileRow` and
+    `MobileFileCard` both render: the mobile card gains Rename and Delete for
+    files. Both rows now take `actions` (and `onToggle`, `onNavigate`) instead
+    of one callback per action; their checkboxes are labelled `Select <name>`.
+  - `useStorage.ts` gains `storageKeys`, `storageApi`, `downloadFile` and
+    `viewFile` (they reject instead of toasting); blob handling left the row
+    components.
+  - Deprecated: `useStorageActions()` (now a wrapper over the browser; its
+    `createFolder` and `renameFile` members carry only `isPending`) and
+    `handleDownload` / `handleView`.
+
+### Minor Changes
+
+- [#165](https://github.com/AshikNesin/groot/pull/165) [`b3039be`](https://github.com/AshikNesin/groot/commit/b3039befd01979bcdc9f655fcf41e55a47a8e879) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix(settings): adding an existing setting no longer wipes its value; drafts survive refetches
+  
+  "Add setting" saved `{}` through the `PUT` upsert, so adding a key that
+  already existed replaced its value. The settings page also replaced unsaved
+  edits whenever a refetch brought a new server value, and switching settings
+  dropped a dirty draft without a word.
+  
+  - `@groot/core`: `POST /api/v1/settings` (`{ key, value, metadata? }`)
+    creates a setting and answers 409 for a key that exists; `PUT` keeps its
+    upsert semantics for saving. It writes through the new `KvStore.add(key,
+    value, ttlMs?)`, an insert-only write in one statement that resolves false
+    when a live entry holds the key.
+  - `@groot/shell`: `useAppSettingsData()` is the data (settings, `get`, `save`,
+    `create`, `remove`); `create` refuses a key the list holds without a
+    request. `useSettingDraft(setting)` is one editor draft with `isDirty`,
+    `serverChanged`, `discard()` and `parse()`: a refetch leaves a dirty draft
+    alone, and `AppSettings` asks before leaving one. `useAppSettings()` keeps
+    its shape on top of the two and is deprecated.
+
+- [#165](https://github.com/AshikNesin/groot/pull/165) [`3541799`](https://github.com/AshikNesin/groot/commit/35417995eefbaddbd0f8bc3b0591b8c3c20f8818) Thanks [@AshikNesin](https://github.com/AshikNesin)! - feat(shell): one mutation-feedback module, `@groot/shell/lib/feedback`
+  
+  Four idioms for "run, toast, invalidate" worded the same failure four ways:
+  a fixed "Unable to update setting" hid "Invalid JSON format", the jobs
+  dashboard showed "Bad Gateway", "Failed to fetch" or a raw `SyntaxError`, and
+  WebAuthn errors were worded twice. Now:
+  
+  - `describeError(error, fallback)` words every failure once: the server's
+    envelope message (`ApiError.fromServer`), an offline sentence for a request
+    that never left (`NetworkError`, which `apiClient` now throws, or a `fetch`
+    `TypeError`), a row of the one WebAuthn table (`WEBAUTHN_MESSAGES`,
+    `describeWebAuthnError`), the message of a plain `Error` the action threw,
+    else the fallback.
+  - `useAction(action, { confirm?, success?, errorTitle?, fallback, invalidate?, onSuccess? })`
+    returns `{ run, isPending }`: it confirms, runs once at a time, toasts and
+    awaits the invalidations. `toastError` and `toastSuccess` are the toasts on
+    their own.
+  - `PasskeyManager`, the settings page, the jobs dashboard (`useJobActions`,
+    `AddJobDialog`, `ScheduleJobDialog`, `ScheduledJobsPanel`) and the Todos
+    reference page use it. `useJobActions()` also returns `isPending`.
+  - `loginErrorDescription` is a 401 wrapper over `describeError`; a status-line
+    `ApiError` (not from the server) now reads as the fallback.
+  - New `parseJobData(text)` in `@groot/jobs/client/utils` refuses a payload
+    that is not JSON with a sentence.
+  - Deprecated: `useToastMutation` and `withJobToast`; both keep working and
+    now word errors with `describeError`.
+
+- [#165](https://github.com/AshikNesin/groot/pull/165) [`82718e6`](https://github.com/AshikNesin/groot/commit/82718e6c579bae0269f16d42f4e2a74c4ecdde3b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - feat(ui): one hotkeys module, `@groot/ui/hotkeys`, with one precedence
+  
+  - **`@groot/ui/hotkeys`** holds the shortcut grammar (`parseShortcut`,
+    `matchesShortcut`, `hasModifier`, `formatShortcut`, `isMacPlatform`,
+    `useIsMac`), one `isEditable`, `isDialogOpen` and
+    `useHotkey(combo, handler, { scope?, inFields?, open?, within?, enabled? })`.
+    All hotkeys share one window listener, and a press runs one handler: a
+    `"dialog"` hotkey whose dialog is open answers first (so ⌘K closes the
+    palette); while any dialog is open nothing else answers; otherwise a
+    `"dialog"` hotkey beats a `"global"` one and the most recently bound wins.
+    `@groot/ui/command-menu` re-exports the grammar, so its imports keep
+    working, and `CommandMenuDialog` binds its combo through `useHotkey`.
+  - **`@groot/shell`: nav shortcuts stand down behind dialogs.** A
+    `NavDestination.shortcut` is a global hotkey: `mod+,` no longer navigates
+    behind the open ⌘K palette or any other open dialog, and a nav shortcut on
+    the palette's own combo no longer fires alongside it. The settings search's
+    `/` uses the same module.
+  - **`@groot/shell`: `isNavActive(pathname, to)`** (`@groot/shell/lib/shell-config`)
+    is the one "is this nav destination active" check; the sidebar and
+    `Layout`'s full-page test use it.
+  - **`@groot/shell`: `ThemeMenu`** (`@groot/shell/components/Layout`) is
+    deprecated: nothing renders it (Theme lives in Settings › Appearance and the
+    ⌘K Theme group). It is removed in the next major.
+
+- [#165](https://github.com/AshikNesin/groot/pull/165) [`090e53c`](https://github.com/AshikNesin/groot/commit/090e53cd85acbd6cd9f755c96ead35b4d559596f) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix(shell): reset the React Query cache on every session change
+  
+  Query keys (`["passkeys"]`, `["app-settings"]`, `["todos"]`) say nothing about
+  the user, so after one account signed out and another signed in within the
+  5-minute `staleTime`, the second was served the first one's cached data (its
+  passkeys on the Security page, for one). `@groot/shell/lib/query-client` now
+  owns the client: `createShellQueryClient(overrides?)` carries the defaults
+  (`SHELL_QUERY_DEFAULTS`), and `<ShellQueryProvider client={…}>` resets the
+  cache whenever the auth store's `generation` changes (sign-in, sign-out and a
+  session-invalid 401): inactive queries and the mutation cache are dropped,
+  mounted queries lose their data and refetch as the new session.
+  `bindQueryClientToSession(client)` does the same for a client provided some
+  other way.
+  
+  Child projects: in `main.tsx`, replace `new QueryClient({...})` and
+  `QueryClientProvider` with `createShellQueryClient()` and `ShellQueryProvider`.
+
+### Patch Changes
+
+- [#165](https://github.com/AshikNesin/groot/pull/165) [`d9fcc26`](https://github.com/AshikNesin/groot/commit/d9fcc26278342e6ae725c6cda497400782548715) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix(shell): a ⌘K tab lists its own group, even when another shares its heading
+  
+  - **`@groot/shell`:** the palette's group tabs filtered rows by heading, so
+    two `CommandGroupEntry`s with the same `heading` but different `id`s showed
+    each other's rows under both tabs. Tabs now filter by the group's id
+    (`id`, or `heading` when there is none).
+  - **`@groot/ui`: `@groot/ui/command` is deprecated.** Its cmdk-based
+    `Command`, `CommandDialog`, `CommandInput`, `CommandList`, `CommandEmpty`,
+    `CommandGroup`, `CommandSeparator`, `CommandItem`, `CommandFooter` and
+    `CommandShortcut` are replaced by the command menu
+    (`@groot/ui/command-menu`), which the shell's palette uses, and are removed
+    in the next major.
+- Updated dependencies [[`b3039be`](https://github.com/AshikNesin/groot/commit/b3039befd01979bcdc9f655fcf41e55a47a8e879), [`d9fcc26`](https://github.com/AshikNesin/groot/commit/d9fcc26278342e6ae725c6cda497400782548715), [`f44c850`](https://github.com/AshikNesin/groot/commit/f44c850f3f632ca54c01f6e265c643020ccfe4f8), [`82718e6`](https://github.com/AshikNesin/groot/commit/82718e6c579bae0269f16d42f4e2a74c4ecdde3b), [`1abd148`](https://github.com/AshikNesin/groot/commit/1abd148fc59353dbc4b3f629af9449ec1eb25896), [`f4022b4`](https://github.com/AshikNesin/groot/commit/f4022b454292fa768d71aea5efd1a496501dfc57), [`494007f`](https://github.com/AshikNesin/groot/commit/494007f804a7ad3c83c2413b2222b1bc9d0b59ac)]:
+  - @groot/core@2.2.0
+  - @groot/ui@1.3.0
+
+## 2.2.0
+
+### Minor Changes
+
+- [`4fda966`](https://github.com/AshikNesin/groot/commit/4fda966725221f125ccac8eaa4552dfdea5384e5) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The sidebar account menu follows Amp's layout. **Log out** is the first row and is no longer red. Next comes a **Command palette** row (⌘K) that opens the palette, then the app's non-primary destinations, with Settings last, next to the trigger. The menu is wider (`w-64`) and can extend past the sidebar edge. Shortcuts show as plain muted glyphs at each row's trailing edge.
+  
+  The Theme submenu is no longer in the account menu. Theme stays available in Settings › Appearance and ⌘K. `ThemeMenu` is still exported from `@groot/shell/components/Layout` for apps that render it themselves.
+  
+  `NavDestination` gains `shortcut` (command-menu syntax, e.g. `"mod+,"`). `Layout` binds the combo globally to navigate to that destination and shows it in the account menu and ⌘K. To get ⌘, for Settings, add `shortcut: "mod+,"` to the Settings entry in `App.tsx`'s `PAGES`.
+
+- [`56dfce8`](https://github.com/AshikNesin/groot/commit/56dfce84d94dae5abb15646fa6067c193beef38f) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The settings page is now a full-page screen with a searchable section sidebar, modeled on ampcode.com/settings. Each section has its own URL: `/settings/account`, `/settings/appearance`, `/settings/security` and `/settings/configuration`. The bare `/settings` path and unknown sections redirect to Account. The sidebar search matches section names, keywords ("dark" finds Appearance) and individual settings. `/` focuses it, ↑/↓ move through the results, Enter opens one and Esc clears it.
+  
+  New: an Account section (`AccountSettings`) that shows the signed-in user's name, email and ID. `ThemeSettings` is now a single "Theme" row with a segmented Light/Dark/System control. `Settings` takes an optional `sections` prop (`SettingsSection[]`; the default is `DEFAULT_SETTINGS_SECTIONS`) so an app can add or reorder sections.
+  
+  `NavDestination` gains `fullPage`. On that path and below it, `Layout` renders no sidebar, mobile top bar or `<main>` padding, and keeps the ⌘K palette.
+  
+  To upgrade, mount Settings on a splat route and mark it full page, for example in `App.tsx`'s `PAGES`:
+  
+  ```tsx
+  { label: "Settings", icon: SettingsIcon, to: "/settings", path: "/settings/*", fullPage: true, element: <Settings /> }
+  ```
+  
+  and route each page with `path={page.path ?? page.to}`. Without the splat route the section URLs fall through to the catch-all redirect.
+
+- [#154](https://github.com/AshikNesin/groot/pull/154) [`4acfa49`](https://github.com/AshikNesin/groot/commit/4acfa49e504c19534ade389a857f843f3b8ea5c9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - feat(kit): upstream the kit fixes and features made first in tiny-agents
+  
+  - **`@groot/ui`: Fluid motion in the primitives.** New `@groot/ui/motion`
+    entry (`spring` tiers, `useModalPresence`, `FluidHighlight`). `Dialog` and
+    `AlertDialog` spring in and stay mounted through their exit; `DialogContent`
+    gains `size` (`sm` 400px default, `md`, `lg`, `xl`) and `position`
+    (`center` / `top`). `TabsList` slides its selected pill (or `line`
+    underline) and shows a hover pill; `Tooltip` is an inverted chip that springs
+    in and fades out, with a 200ms provider delay; `Select`, `DropdownMenu` and
+    `Command` share one gliding row highlight; `CommandDialog` opens top-anchored
+    at `lg`, and `Command` gains a `CommandFooter` of keyboard hints. Existing
+    props are unchanged. Client tests should set
+    `MotionGlobalConfig.skipAnimations = true` (see `tests/client/setup.ts`).
+  - **`@groot/ui`: `Breadcrumbs`.** `<Breadcrumbs page={job.name}><Link to="/jobs">Jobs</Link></Breadcrumbs>`
+    places the list items and separators, so a separator can't land inside an
+    item. Storage (`@groot/shell`) and JobDetail (`@groot/jobs`) use it.
+  - **`@groot/shell`: login returns to the page that asked for it.**
+    `ProtectedRoute` passes the location to `/login`, and a successful password
+    or passkey sign-in goes back there (in-app paths only) instead of `/`.
+  - **`@groot/shell`: Inter is no longer imported by `index.css`.** Tailwind
+    inlined that `@import` before Vite saw it, so the font files were never
+    emitted and production served `index.html` in their place. Import it from
+    your client entry instead: `import "@fontsource-variable/inter";` before
+    `import "@groot/shell/index.css";`.
+  - **`@groot/shell`: fixes.** Auth pages use `min-h-dvh`; the dev demo
+    credentials have a space after the label; the page scrollbar follows the
+    theme; Storage's icon buttons have accessible names, its select column has a
+    screen-reader header, folders show `-` for Modified instead of the epoch,
+    folder names have readable contrast, and viewing a UTF-8 text file no longer
+    shows mojibake. The row buttons' names include the file name, so an e2e
+    locator like `getByRole("cell", { name })` needs `exact: true`. The passkey card title is a level-2 heading.
+  - **`@groot/jobs`: accessible state filter.** The overflow state menu sits
+    beside the tab list (a tablist may only hold tabs) and has a label.
+  - **`@groot/core`: fixes.** Storage downloads of `text/*` with no charset are
+    served as `charset=utf-8`. Login re-hashes a password stored with an older
+    PBKDF2 iteration count (`needsRehash`).
+  - **App: missing build files 404.** The Node SPA fallback answers a request for
+    a missing asset (`/assets/*`, common static extensions) with a 404 instead of
+    `index.html`, and the client reloads once when a lazy chunk fails to load
+    after a deploy.
+
+### Patch Changes
+
+- [#154](https://github.com/AshikNesin/groot/pull/154) [`4acfa49`](https://github.com/AshikNesin/groot/commit/4acfa49e504c19534ade389a857f843f3b8ea5c9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - chore(deps): upgrade dependencies to the versions tiny-agents runs
+  
+  Every dependency groot shares with tiny-agents now matches its version, so a
+  sync no longer conflicts on version ranges.
+  
+  - **Majors.** Vite+ 1.4 with Vitest 5, Sentry 11 (`@sentry/node`,
+    `@sentry/cloudflare` and the build plugins), SimpleWebAuthn 14,
+    better-sqlite3 13, jsdom 30, `@testing-library/jest-dom` 7,
+    `@hookform/resolvers` 6, `@types/node` 26, changesets 3 (with
+    `@changesets/changelog-github` 1) and `openai` 7.
+  - **Minors and patches.** React 19.3, radix-ui 1.8, lucide-react 1.61, zod 4.6,
+    TanStack Query 5.104, the CodeMirror pins, pi-ai 1.4 and the rest.
+  - **Call sites.** Sentry 11 dropped `sendDefaultPii`; its `dataCollection`
+    defaults already attach user info, cookies and headers, so both entries just
+    drop the option. SimpleWebAuthn 14 renamed `AuthenticatorTransportFuture` to
+    `AuthenticatorTransport`.
+  - **Changesets 3** skips private packages unless asked, so
+    `.changeset/config.json` sets `privatePackages: { version: true, tag: false }`
+    to keep versioning the private kit packages (tags still come from the
+    release workflow).
+- Updated dependencies [[`4acfa49`](https://github.com/AshikNesin/groot/commit/4acfa49e504c19534ade389a857f843f3b8ea5c9), [`4acfa49`](https://github.com/AshikNesin/groot/commit/4acfa49e504c19534ade389a857f843f3b8ea5c9), [`b2ecb45`](https://github.com/AshikNesin/groot/commit/b2ecb452ac2ee6429a6d4c9b460a5df45b7b4a27), [`4acfa49`](https://github.com/AshikNesin/groot/commit/4acfa49e504c19534ade389a857f843f3b8ea5c9), [`bd42693`](https://github.com/AshikNesin/groot/commit/bd426933e3274957888307f580b9949aa9ca6ffb), [`6e83765`](https://github.com/AshikNesin/groot/commit/6e83765462d2d7cab627c572fc20092f073859ba)]:
+  - @groot/core@2.1.1
+  - @groot/ui@1.2.0
+
+## 2.1.0
+
+### Minor Changes
+
+- [#152](https://github.com/AshikNesin/groot/pull/152) [`b1661dd`](https://github.com/AshikNesin/groot/commit/b1661dd7e885d4a1ba3f64f6297032f6a2516c85) Thanks [@exe-dev-github-integration](https://github.com/apps/exe-dev-github-integration)! - The command palette takes `builtIns` again, and `Layout` takes `commandBuiltIns`. Passing `false` drops the shell's Navigation, Theme and Account groups, for an app that builds its own and would otherwise list them twice. The Fluid command menu rewrite ([#147](https://github.com/AshikNesin/groot/issues/147)) had removed the option.
+
+- [#149](https://github.com/AshikNesin/groot/pull/149) [`0bbf92f`](https://github.com/AshikNesin/groot/commit/0bbf92f21c56d4f7c8a0a874782a6787b8b83f53) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Add first-run setup: create the first user from the browser at `/setup`.
+
+  `@groot/core` adds `GET /api/v1/auth/setup` (`{ needsSetup }`) and
+  `POST /api/v1/auth/setup`, which creates the first account and signs it in
+  (cookie + token, like login). It answers 403 once any user exists and is
+  rate-limited like login. The service gains `hasAnyUser()` and
+  `createFirstUser()`; the schema exports `SetupStatus`.
+
+  `@groot/shell` adds the `Setup` page (`@groot/shell/pages/auth/Setup`), the
+  `useSetupStatus()` hook and the store's `setup()` action. `Login` redirects to
+  `/setup` while no user exists, and `Setup` redirects to `/login` once one
+  does. Apps mount it with `<Route path="/setup" element={<Setup />} />`.
+
+- [#147](https://github.com/AshikNesin/groot/pull/147) [`4a97dbe`](https://github.com/AshikNesin/groot/commit/4a97dbef479531c72e160a000c2af0a214225ccb) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Replace the ⌘K command palette UI with the Fluid Functionalism command menu.
+
+  `@groot/ui/command-menu` is a new public subpath (`CommandMenu`,
+  `CommandMenuDialog`, `CommandMenuInput`, `CommandMenuTabs`, `CommandMenuList`,
+  `CommandMenuItem`, `CommandMenuFooter`, …) vendored from
+  fluidfunctionalism.com (MIT) with its support code in `packages/ui/vendor/fluid`.
+  It adds a `motion` dependency. `@groot/ui/command` (cmdk) is unchanged and
+  still exported.
+
+  `CommandPaletteDialog` now renders the new menu: a fluid hover highlight, group
+  tabs, a key-hint footer that names what Enter does, and ⌘K / Ctrl+K bound by
+  the dialog itself (the `Layout` listener is gone). `CommandItemEntry` gains
+  optional `action`, `description`, `shortcut`, `keywords` and `suggested`
+  fields; existing entries keep working unchanged. The shell stylesheet adds the
+  Fluid surface, hover and shadow tokens, mapped onto the groot palette.
+
+- [#151](https://github.com/AshikNesin/groot/pull/151) [`1faa763`](https://github.com/AshikNesin/groot/commit/1faa7639c5a63dbb75f53b7006b9d551d78f845c) Thanks [@exe-dev-github-integration](https://github.com/apps/exe-dev-github-integration)! - Upstreamed from tiny-agents: the session guard and client-address fixes.
+
+  - **Session guard.** `jwtAuthMiddleware` now looks up the account behind a valid token. A token for a deleted account gets a 401 coded `SESSION_INVALID` (`sessionInvalid()` in `@groot/core/utils/jwt.utils`, `ErrorCode.SESSION_INVALID`). Before, a removed user's token kept working until it expired. The shell's `apiClient.onUnauthorized` now fires only on that code, so a wrong password or another 401 no longer signs the user out. `ApiError` gains `fromServer`.
+  - **Client address.** `clientIp()` now keys on the socket peer. It trusts `X-Forwarded-For` only when the peer is in the new `TRUSTED_PROXIES` (IPv4 and IPv6 addresses or CIDR ranges; unset means loopback and the private ranges, including `fc00::/7`; `none` means no proxy). Before, any client could rotate `X-Forwarded-For` to get past the login rate limit. On Workers, `cf-connecting-ip` is still the client. The rate limiter keys an IPv6 client by its /64. An entry with host bits set (`10.0.0.1/8`) fails at boot.
+
+### Patch Changes
+
+- Updated dependencies [[`0bbf92f`](https://github.com/AshikNesin/groot/commit/0bbf92f21c56d4f7c8a0a874782a6787b8b83f53), [`4a97dbe`](https://github.com/AshikNesin/groot/commit/4a97dbef479531c72e160a000c2af0a214225ccb), [`1faa763`](https://github.com/AshikNesin/groot/commit/1faa7639c5a63dbb75f53b7006b9d551d78f845c)]:
+  - @groot/core@2.1.0
+  - @groot/ui@1.1.0
+
+## 2.0.0
+
+### Major Changes
+
+- [`0eff25d`](https://github.com/AshikNesin/groot/commit/0eff25daff7315a63e28af7e419e13beac5e7ac9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Dead exports trimmed from the kit surface.
+
+  - **`titleClass` is no longer exported** from `@groot/ui/typography` (or the `@groot/ui` barrel). It was the `Text` `title` variant's class list with the export left over; use `<Text variant="title">` — identical classes.
+  - **The deprecated `CommandPalette` wrapper is removed** from `@groot/shell/components/CommandPalette`; render `CommandPaletteTrigger` and `CommandPaletteDialog` directly.
+  - **`CommandPaletteTrigger` drops the `iconOnly` prop** and always renders the icon button — the labeled, input-styled variant had no callers left.
+
+- [`a17ed96`](https://github.com/AshikNesin/groot/commit/a17ed960618f9e4bc38a57d4e8dd3f14bd16e0d7) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The server owns passkey policy; the client renders it.
+
+  - **`@groot/core`**: `GET /api/v1/passkey/list`, `POST /register/verify` and `PATCH /:id` return `PasskeySummary` = `{ id, credentialName, kind, label, backedUp, canDelete, lastUsedAt, createdAt }`. `kind` (`"security-key" | "synced" | "device"`) and `label` come from the new `describePasskey()` in `passkey/webauthn.utils`; `canDelete` is `false` for a user's last passkey, which the server already refused to delete. The raw `userId`, `counter`, `transports`, `deviceType` and `updatedAt` fields are no longer returned; read the `passkeys` table if you need them. No schema change.
+  - **`@groot/core`**: `POST /login/verify` no longer accepts `email` (nothing read it; extra keys are ignored), and `verifyAuthentication()` drops the parameter. `POST /login/options` keeps its optional `email`. Removed the unused `VerifyRegistrationDTO`, `VerifyAuthenticationDTO`, `GenerateAuthenticationOptionsDTO` and `UpdatePasskeyNameDTO` types from `passkey/passkey.schema`; use `z.infer<typeof …Schema>`.
+  - **`@groot/shell`**: the `Passkey` type in `services/passkey` is the summary above. `PasskeyManager` picks the icon from `kind`, shows `label`, and disables Delete when `canDelete` is false (it used to check a `deviceType === "platform"` value the server never stores, and warned as if the last passkey could be deleted). Removed `passkeyService.isPasskeySupported()` and `passkeyService.isPlatformAuthenticatorAvailable()`; call `window.PublicKeyCredential` directly or use `browserSupportsWebAuthn()` from `@simplewebauthn/browser`.
+
+- [`cac0a3f`](https://github.com/AshikNesin/groot/commit/cac0a3f0222efb6c4442185f7bd51e05252b12c0) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Shell navigation is described once, in `ShellConfig`. `ShellConfig.nav` (`{ label, icon?, to, primary? }[]`) drives the sidebar (`primary` entries), the account menu (the rest) and the ⌘K palette; the `brand` defaults (Groot, `LayoutDashboard`, `/`) and the theme options live in one place each.
+
+  - **Built-ins can't be dropped.** The account menu always has the theme submenu and Log out; ⌘K always ends with Theme and Account (Log out) groups. Log out is one action everywhere: end the session, toast "Signed out", go to `/login` (the palette used to skip the toast).
+  - **`Layout`** keeps `header`, `commandGroups`, `padded`, `mainClassName` and `className`. `commandGroups` now **adds** groups between the nav-derived Navigation group and the built-ins instead of replacing the defaults, so drop your own Navigation, Theme and Log out entries. Removed props: `navItems`, `brand`, `userMenuItems` (move entries to `ShellConfig.nav` / `ShellConfig.brand`).
+  - **Removed types**: `UserMenuItem` and the `NavItem` re-export (`@groot/shell/components/Layout`); `NavItem`, `NavIcon` and `SidebarBrand` (`@groot/shell/components/SidebarNav`). Use `NavDestination` and `ShellBrand` from `@groot/shell/lib/shell-config`. `SidebarNav` takes `items: NavDestination[]` and a required `brand`; string icon keys (`"check-square"`) are gone, pass the Lucide component.
+  - **`useShellConfig()`** returns the config with defaults filled in: `brand` is always complete and `nav` is always an array.
+  - **The palette** no longer has the "Dashboard → /" entry; `CommandPaletteDialog`'s `groups` are extra groups, as above.
+  - New: `THEME_OPTIONS` (`@groot/shell/lib/theme`) and `useSignOut()` (`@groot/shell/hooks/useSignOut`).
+
+- [`507b6dd`](https://github.com/AshikNesin/groot/commit/507b6dd55f5a3a3a26468e49fae970e7d87406c1) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Page chrome and app settings lose their extra modules.
+
+  - **`PageHeader` is folded into `PageLayout`.** `@groot/shell/components/layout/PageHeader` and the `@groot/shell/components/layout/index` barrel are removed; import `PageLayout` and `PageContainer` from their own files (`@groot/shell/components/layout/PageLayout`). `PageLayout` keeps `title`, `description`, `actions`, `breadcrumb`, `titleAdornment`, `maxWidth` and `className` — everything `PageHeader` rendered.
+  - **`@groot/shell/services/settings` is removed** (`settingsService`, `AppSettingMetadata`, `UpsertSettingData`). Its three `apiClient` calls are inlined into `useAppSettings`; the `AppSetting` type moved to `@groot/shell/hooks/useAppSettings`.
+
+- [`8532dc0`](https://github.com/AshikNesin/groot/commit/8532dc003cce91cc872b4a2508e5f5f5c7fc4529) Thanks [@AshikNesin](https://github.com/AshikNesin)! - One client session module; `@groot/shell/lib/api` is pure transport. The transport and the session store no longer import each other, and the sign-in rules live in one place.
+
+  - **`apiClient`** no longer knows about sessions. New `apiClient.onUnauthorized(handler)` reports every 401 as `{ path, sentAt }` and returns an unsubscribe function; the session store installs it. Removed `apiClient.login()`, `apiClient.logout()` and `apiClient.getCurrentUser()`: call `useAuthStore.getState().login()` / `.logout()` / `.checkAuth()`, or `apiClient.post("/auth/login", …)` and `apiClient.get("/auth/me")` directly.
+  - **`useAuthStore`** (`@groot/shell/store/auth`) owns sign-in (password or passkey), sign-out, the current user and the 401 rule. `user`, `isAuthenticated`, `hasCheckedAuth`, `generation`, `login`, `loginWithPasskey`, `logout`, `checkAuth` and `clearAuth` keep their names. Changes: `login()` and `loginWithPasskey()` resolve with the user; `loginWithPasskey()` takes no `email` (nothing passed one); `logout()` never rejects; the unused `isLoading` and `error` fields are gone. A 401 now clears the session only when it answers a request sent during the current session, instead of skipping `/auth/me`, `/auth/login` and the `/login` page by path.
+  - **`SessionUser`** (`{ id, email, name }`) is exported from `@groot/shell/store/auth`, declared once.
+  - **`loginErrorDescription(error, fallback)`** lives in the session store and is re-exported from `@groot/shell/pages/auth/Login`. It reads `ApiError.status`, so a rejected password now shows "Invalid email or password." (the 401 branch never fired after the move to `fetch`); a `TypeError` reads as a network failure, and a cancelled WebAuthn prompt gets its own wording.
+  - **`passkeyService.loginWithPasskey()`** is removed from `@groot/shell/services/passkey`: use `useAuthStore.getState().loginWithPasskey()`.
+  - Login page copy no longer mentions Express, S3 or audit logs.
+
+- [`becdce4`](https://github.com/AshikNesin/groot/commit/becdce4363122d09dd588cbb8eea3806be8c8ea7) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The storage HTTP interface is narrowed to what the Storage page uses, and paths are validated once, at the edge.
+
+  - **Breaking:** `POST /api/v1/storage/files/upload` takes one or many files (field `file`, repeated, up to 50) plus an optional `folder`, stores each at `<folder><file name>`, and returns `{ uploadedFiles, failedFiles }`. The `filePath` and `contentType` form fields are gone (the content type comes from the file). Migration: send `folder` instead of a full `filePath`; to store under another name, call `storageService.uploadFile()` from server code.
+  - **Breaking:** `POST /files/bulk-upload` is removed (it ignored the folder); use `POST /files/upload`. `storageService.bulkUpload()` is renamed `uploadFiles()`.
+  - **Breaking:** `GET /files/metadata` and `storageService.getFileMetadata()` are removed; use `storage.head(key)`.
+  - **Breaking:** `GET /files` takes `folder` instead of `prefix` and `delimiter`, and always lists one folder level; the empty-delimiter mode is removed. `storageService.listFiles()` takes `{ folder }`.
+  - **Breaking:** file paths with a leading, trailing or doubled `/`, or a `.` / `..` segment, are rejected with `400`, as are upload file names containing `/`. Folder paths are normalised to `a/b/` (a trailing `/` is no longer required on `POST /folders` and `DELETE /folders/:folderPath`), and the schemas are now the only place that checks them: `createFolder()` and `deleteFolder()` no longer reject a path without a trailing `/`, so pass one when calling them directly. The schema module exports `filePathSchema`, `folderPathSchema`, `uploadFilesSchema`, `deleteFolderSchema` and `MAX_UPLOAD_FILES`; `getFileMetadataSchema` is removed.
+  - New `parseForm(c, schema)` in `@groot/core/utils/controller.utils` validates a multipart or urlencoded body like `parseBody` does JSON.
+  - **Breaking (`@groot/shell`):** `useUploadFile()` is replaced by `useUploadFiles()`, which takes `{ files, folder }` and uploads in one request; `useStorageFiles(folder)` sends `folder`. Multi-file uploads on the Storage page now land in the open folder through the single upload route.
+
+### Minor Changes
+
+- [`5fe5d03`](https://github.com/AshikNesin/groot/commit/5fe5d0367001c380b64b4b0ed9583ba7cc0123ee) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `apiClient` takes per-request options. Every verb accepts a trailing
+  `{ headers }`, and `apiClient.request(method, path, { params, body, headers,
+emptyOk })` covers the rest: extra headers such as a step-up token or an
+  idempotency key, and `emptyOk` for an endpoint that may answer with no data
+  (as `delete` always allowed). Apps no longer need a second copy of the
+  client's 401 handling and `ApiError` parsing to send one header.
+
+- [`b3a2a21`](https://github.com/AshikNesin/groot/commit/b3a2a210251e7557517804feda498a711591eeb8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - One wire-type source per slice: the server publishes its JSON response types once, and clients import them type-only (erased at build) instead of hand-copying shapes that drift.
+
+  - **`@groot/jobs`**: new `@groot/jobs/server/wire-types` — `Job`, `JobSchedule`, `JobLog`, `JobStats`, `BulkRerunResult`, derived from the schema rows with every timestamp as an ISO string. `@groot/jobs/client/types` re-exports them under the same names, so existing imports keep working.
+  - **`@groot/core`**: `SessionUser` (`auth.schema`), `PasskeySummary` with string dates (`passkey.schema`), `FileInfo` with a string `lastModified` plus `UploadFilesResult` (`storage.schema`) and `AppSetting` (`app-settings.schema`) are the single sources, each declared in a zod-only leaf so the client's type graph never pulls in server modules. The passkey service now serialises dates itself, matching what JSON always sent; the service modules re-export their wire types for server-side importers.
+  - **`@groot/shell`**: local copies removed — `useStorage`'s `StorageFile`/`UploadResult`, `store/auth`'s `SessionUser`, `services/passkey`'s `Passkey` and `useAppSettings`' `AppSetting` are now aliases of the core types. `@groot/shell` gains a (type-only) `@groot/core` dependency.
+
+  `AGENTS.md` documents the rule: type-only imports across the client/server boundary are allowed for wire types; each slice publishes them once, in a web-neutral leaf module, with dates as ISO strings.
+
+### Patch Changes
+
+- [`1f59d1b`](https://github.com/AshikNesin/groot/commit/1f59d1b2190274f9a9cc362049e3ea4b29f26977) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Gitleaks' two generic rules now match quoted literal values only, so ordinary code (`password: z.string()`, `const token = makeToken()`) no longer blocks commits; the demo login's credentials carry an inline `gitleaks:allow`. Sync tooling: a malformed conflict manifest or `boilerplate-sync.json` is reported as such instead of being treated as "nothing pending" / "not found"; `package.json` without a sync baseline is merged instead of getting conflict markers. `groot:setup` rejects names that give no usable slug, renames the Worker whatever its current name, and no longer breaks on `|`, `&` or `\` in the app name.
+
+- [`f6a363f`](https://github.com/AshikNesin/groot/commit/f6a363f2d968f893756c723aa7abc4a172d4791f) Thanks [@AshikNesin](https://github.com/AshikNesin)! - One contract for every storage adapter. The semantics (keys, `put`/`head` agreement, missing keys, `list` order, `limit` and `cursor`, `copy`, content types) are written down in `@groot/core/storage/adapter`, and one contract suite runs against the memory, local and R2 adapters.
+
+  - **Breaking:** `StorageAdapter.delete(keys)` resolves to `void` instead of a count. The R2 adapter no longer heads every key before deleting it. Custom adapters: return nothing from `delete`.
+  - **Breaking:** `storageService.deleteFiles()` resolves to `void`, and `DELETE /api/v1/storage/files` answers `204` with no body instead of `{ deletedCount }`. `deleteFolder()` and `DELETE /folders/:folderPath` still return `{ deletedCount }`, the number of objects listed under the prefix.
+  - **Breaking:** the `groupByDelimiter` helper in `@groot/core/storage/adapter` is replaced by `listKeys(keys, options)`, which also applies `limit` and `cursor`. The memory and local adapters now page like R2 (at most `limit` entries, default and maximum 1000, with a `cursor` when more exist).
+  - Fixed: R2 listings carried no content type (the adapter now asks for `httpMetadata`); the local adapter's `head`/`get` now reject a key that escapes the root instead of returning `null`; the local adapter's `put` reports the extension-derived content type it will serve; `memoryStorage().get()` returns a copy of the bytes.
+
+- Updated dependencies [[`1a38cc2`](https://github.com/AshikNesin/groot/commit/1a38cc221122ba029a6820bcab9ea7f3ca9f402b), [`df27e7b`](https://github.com/AshikNesin/groot/commit/df27e7b99478ad44ee400f69ebd523d23a1ff404), [`a7a0f17`](https://github.com/AshikNesin/groot/commit/a7a0f1739e0de3e8b4770f81033f69cc1ef51863), [`e0a63a9`](https://github.com/AshikNesin/groot/commit/e0a63a9b46d73c1eaadee94280c12fc5f2c5b014), [`28e8bd3`](https://github.com/AshikNesin/groot/commit/28e8bd3a8a45f12ce9474f6dd76b3396603cdcaa), [`1f33ccc`](https://github.com/AshikNesin/groot/commit/1f33cccf00d1074e350194cdb03350fc4544b011), [`0eff25d`](https://github.com/AshikNesin/groot/commit/0eff25daff7315a63e28af7e419e13beac5e7ac9), [`2861fa1`](https://github.com/AshikNesin/groot/commit/2861fa1b43fc745c4a83117d75587ecfcfb5df47), [`9613dad`](https://github.com/AshikNesin/groot/commit/9613dad11d403526d08492a74b3b0546bda1c34e), [`869db96`](https://github.com/AshikNesin/groot/commit/869db96397cac115b16c05c4a4e4bf2cbfd5a1cc), [`1f59d1b`](https://github.com/AshikNesin/groot/commit/1f59d1b2190274f9a9cc362049e3ea4b29f26977), [`a17ed96`](https://github.com/AshikNesin/groot/commit/a17ed960618f9e4bc38a57d4e8dd3f14bd16e0d7), [`f6a363f`](https://github.com/AshikNesin/groot/commit/f6a363f2d968f893756c723aa7abc4a172d4791f), [`becdce4`](https://github.com/AshikNesin/groot/commit/becdce4363122d09dd588cbb8eea3806be8c8ea7), [`29c96e1`](https://github.com/AshikNesin/groot/commit/29c96e120320efe5da8d04bfa75caaeb97a9409a), [`b3a2a21`](https://github.com/AshikNesin/groot/commit/b3a2a210251e7557517804feda498a711591eeb8)]:
+  - @groot/ui@1.0.0
+  - @groot/core@2.0.0
+
 ## 1.1.0
 
 ### Minor Changes

@@ -28,7 +28,7 @@ export type AgentKey =
   | "claude-desktop"
   | "other";
 
-export const AGENTS: { key: AgentKey; label: string; icon: string }[] = [
+const AGENTS: { key: AgentKey; label: string; icon: string }[] = [
   { key: "claude-code", label: "Claude Code", icon: claudeCodeIcon },
   { key: "cursor", label: "Cursor", icon: cursorIcon },
   { key: "vscode", label: "VS Code", icon: copilotIcon },
@@ -351,10 +351,8 @@ function AgentSetup({ agent, apiKey }: { agent: AgentKey; apiKey: string }) {
           <div className="text-meta">{setup.kind}</div>
         </div>
         {action && apiKey !== PLACEHOLDER_KEY && (
-          <Button asChild variant="outline" size="sm">
-            <a href={action.href}>
-              {action.label} <ArrowUpRight />
-            </a>
+          <Button variant="outline" size="sm" render={<a href={action.href} />}>
+            {action.label} <ArrowUpRight />
           </Button>
         )}
       </header>

@@ -4,7 +4,7 @@ import { Button } from "../../components/ui/button";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "../../lib/utils";
 
-export function embedSnippet(siteKey: string, origin = window.location.origin): string {
+function embedSnippet(siteKey: string, origin = window.location.origin): string {
   return `<script src="${origin}/embed.js" data-site="${siteKey}" defer></script>`;
 }
 
@@ -61,15 +61,19 @@ export function InstallSnippet({
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" size="sm">
-          <a href={preview()} target="_blank" rel="noreferrer">
-            Preview the widget <ArrowUpRight />
-          </a>
+        <Button
+          variant="outline"
+          size="sm"
+          render={<a href={preview()} target="_blank" rel="noreferrer" />}
+        >
+          Preview the widget <ArrowUpRight />
         </Button>
-        <Button asChild variant="ghost" size="sm">
-          <a href={preview("&mode=inline")} target="_blank" rel="noreferrer">
-            Inline mode <ArrowUpRight />
-          </a>
+        <Button
+          variant="ghost"
+          size="sm"
+          render={<a href={preview("&mode=inline")} target="_blank" rel="noreferrer" />}
+        >
+          Inline mode <ArrowUpRight />
         </Button>
       </div>
     </div>

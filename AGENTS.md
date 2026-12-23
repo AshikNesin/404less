@@ -43,7 +43,32 @@ Use **pnpm** for everything. Don't call `vp` directly (use `pnpm check`,
   Sign-in needs `RESEND_API_KEY` on any public host; only a loopback host
   (`localhost`) may return the magic link in the response (`auth.routes.ts`).
 - **A change to a managed surface needs a changeset** (`pnpm changeset`, or a
-  reason under `.changeset/no-release/`); `pnpm check:changesets` enforces it.
+  reason under `.no-release/`); `pnpm check:changesets` enforces it.
+
+## Rules and their enforcers
+
+R1 to R11 are groot's lint rules in `scripts/lint/boundaries.ts`, run by
+`pnpm check`. `pnpm verify:static` runs every gate CI runs.
+
+| Rule                                                                                               | Enforcer                                   |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Packages never import from `apps/`.                                                                | R1                                         |
+| `packages/core/src` uses Web APIs, not `node:` modules.                                            | R2                                         |
+| Read env through core `env` or the `env` a route receives, never `process.env`.                    | R3                                         |
+| Import `cn` from `@groot/ui/lib/utils`.                                                            | R4                                         |
+| Render breadcrumbs with `Breadcrumbs` from `@groot/ui/breadcrumb`.                                 | R5a, R5b, R5c                              |
+| UI primitives (Base UI, Radix, cmdk) are imported only in `packages/ui`; the app uses `@groot/ui`. | R10                                        |
+| No transactions in `packages/`; D1 has none.                                                       | R7                                         |
+| Only `bootstrap()` sets `db`; open D1 yourself only through `db/d1.ts`.                            | R8a, R8b                                   |
+| Only the session guard sets the `SESSION_INVALID` code.                                            | R9                                         |
+| Use `dayjs` for date/time manipulation, arithmetic, and part extraction.                           | R11                                        |
+| Code and every test under `tests/` typecheck.                                                      | `pnpm typecheck`, run by the pre-push hook |
+| No unused file or export.                                                                          | `pnpm check:dead`                          |
+| Every path, link and `pnpm` script a doc names exists.                                             | `pnpm check:doc-refs`                      |
+| Every GitHub Action is pinned to a commit SHA, never a tag.                                        | `pnpm check:action-pinning`                |
+| UI colors come from design tokens.                                                                 | `pnpm check:tokens`                        |
+| Change `schema.ts`, then commit `pnpm db:generate`'s SQL.                                          | Migrations gate in `scripts/gates.mjs`     |
+| Never edit an applied migration.                                                                   | `pnpm check:migrations-immutable`          |
 
 ## Runtime
 
@@ -61,7 +86,7 @@ per message eats the D1 write budget). Routes and services receive
 the bindings as `c.env`/`env`; database access is Drizzle's query builder on
 groot's `db` (`import { db, batch, … } from "apps/web/src/server/db"`), never
 `env.DB`, except where no app boot exists (Durable Objects, `worker/boot.ts`),
-which wrap the binding with `drizzle()`. Use `batch()`/`batchAll()` instead of
+which open the binding with `openD1()` (`db/d1.ts`). Use `batch()`/`batchAll()` instead of
 `db.batch()` (better-sqlite3 has none) and `changes()` for affected-row counts.
 D1 caps a statement at 100 bound parameters: batch single-row inserts rather
 than one large multi-row insert. Schema keys are snake_case on purpose: rows
@@ -75,10 +100,12 @@ the real Worker locally.
 
 - Prefer simple, flat, readable code with minimal indirection.
 - Thin Hono routes (`api/<feature>/<feature>.routes.ts`): parse/validate input,
+  read bodies with `jsonBody()` (`lib/body.ts`),
   delegate to the feature service (`<feature>.service.ts`), map errors to status codes.
 - Validate untrusted input at trust boundaries.
 - Client code grouped by feature (`apps/web/src/client/features/<feature>/`);
-  pages in `pages/`; primitives come from `@groot/ui` (`pnpm check:tokens`
+  pages in `pages/`; primitives come from `@groot/ui`, which is Base UI underneath: compose with
+  `render={<Link … />}`, not `asChild` (`pnpm check:tokens`
   enforces the design-system rules, see `docs/features/dls.md`).
 - TanStack Query for server state; React Router (basename `/app`); list filters
   live in the URL.
@@ -86,9 +113,9 @@ the real Worker locally.
   nav, toggles, the data series); semantic colours appear only when they mean
   state. Tokens: `apps/web/src/client/styles.css` over `@groot/shell/index.css`.
 - URL layout: marketing site at `/` (static HTML from `site/`), dashboard
-  under `/app` (SPA shell `app.html`, login at `/app/login`). The Worker's
+  under `/app` (SPA shell app.html, login at `/app/login`). The Worker's
   `worker/static-assets.ts` maps `/` and `/<page>` to `<page>.html`, `/app/*`
-  to `app.html`, everything else to `404.html` with a 404 status
+  to app.html, everything else to `404.html` with a 404 status
   (`html_handling: none`).
 - Keep free-tier ceilings in mind: batch D1 writes, cap per-site data, prune
   old events, stay inside the per-request CPU budget.
@@ -117,7 +144,7 @@ the real Worker locally.
 
 - `pnpm dev:worker`: build SPA + site, run the Worker in workerd (:8787)
 - `pnpm dev`: Node + Vite HMR (open `/app`)
-- `pnpm build:client`: `vp build` then `site/build.mjs` (SPA → `dist/client/app.html`,
+- `pnpm build:client`: `vp build` then `site/build.mjs` (the SPA shell, app.html,
   marketing pages, sitemap, robots)
 - `pnpm build:og`: re-render Open Graph images (Playwright; committed output)
 - `pnpm test:worker`: 404less integration suites in workerd (the main safety net)

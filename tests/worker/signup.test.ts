@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { signupEnabled } from "../../apps/web/src/server/api/auth/auth.routes";
 import worker from "../../apps/web/src/server/entry.worker";
 
-async function requestLink(email: string, bindings: Record<string, unknown>) {
+async function requestLink(email: string, bindings: Cloudflare.Env) {
   const ctx = createExecutionContext();
   const res = await worker.fetch(
     new Request("http://localhost/api/v1/auth/magic", {
@@ -14,7 +14,7 @@ async function requestLink(email: string, bindings: Record<string, unknown>) {
       body: JSON.stringify({ email }),
     }) as never,
     bindings as never,
-    ctx,
+    ctx as never,
   );
   await waitOnExecutionContext(ctx);
   return res;

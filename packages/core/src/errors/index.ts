@@ -125,6 +125,12 @@ function statusCodeToCode(statusCode: number): string {
  */
 export const ErrorCode = {
   VALIDATION_ERROR: { code: "VALIDATION_ERROR", status: 400 },
+  /**
+   * The session guard's 401 (`sessionInvalid`). The client signs out on this
+   * code, never on a bare 401. `as const` keeps the literal type that
+   * `@groot/shell/lib/api` checks its copy against.
+   */
+  SESSION_INVALID: { code: "SESSION_INVALID" as const, status: 401 },
   NOT_FOUND: { code: "NOT_FOUND", status: 404 },
   RATE_LIMIT_EXCEEDED: { code: "RATE_LIMIT_EXCEEDED", status: 429 },
   UPLOAD_RATE_LIMIT_EXCEEDED: { code: "UPLOAD_RATE_LIMIT_EXCEEDED", status: 429 },
@@ -170,7 +176,14 @@ export const Boom = {
   /** 429 Too Many Requests */
   tooManyRequests: createFactory(429),
 
-  /** 502 Bad Gateway */
+  /**
+   * 424 Failed Dependency: a service this app calls failed, and the message
+   * says why. Use it rather than 502/504, which Cloudflare's proxy replaces
+   * with its own error page, hiding the message.
+   */
+  upstreamFailed: createFactory(424),
+
+  /** 502 Bad Gateway. The error handler answers it as 424 (see `upstreamFailed`). */
   badGateway: createFactory(502),
 
   /** 503 Service Unavailable */

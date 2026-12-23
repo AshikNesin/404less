@@ -1,11 +1,10 @@
 // Unit tests for the suggestion engine + exclusion filters (pure functions,
 // no worker needed, but they run inside workerd anyway via the same pool).
-import { describe, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import {
   rankSuggestions,
   levenshtein,
   urlMatchesPattern,
-  globToRegex,
   pathTokens,
 } from "../../apps/web/src/server/lib/suggest";
 

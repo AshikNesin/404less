@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
-import { getModelCapabilities, maxReasoningEffort } from "@groot/ai";
+import { clampReasoningEffort, getModelCapabilities, maxReasoningEffort } from "@groot/ai";
 
 describe("getModelCapabilities", () => {
-  it("treats gemini (incl. on vertex), claude and gpt models as document+image capable", () => {
+  it("treats gemini (incl. on vertex) and claude models as document+image capable", () => {
     for (const id of [
       "google-vertex-ai/google/gemini-3-flash-preview",
       "anthropic/claude-sonnet-4-6",
-      "openai/gpt-4o",
     ]) {
       expect(getModelCapabilities(id)).toEqual({ nativeDocuments: true, nativeImages: true });
+    }
+  });
+
+  it("reports images only for gpt models, which no route here can send a PDF", () => {
+    for (const id of ["openai/gpt-5", "gpt-4o", "openai/o4-mini"]) {
+      expect(getModelCapabilities(id)).toEqual({ nativeDocuments: false, nativeImages: true });
     }
   });
 
@@ -80,5 +85,21 @@ describe("maxReasoningEffort", () => {
 
   it("prefers kimi-k3 over the kimi-k2 rule (first-match wins)", () => {
     expect(maxReasoningEffort("cline-pass/kimi-k3-fast")).toBe("max");
+  });
+});
+
+describe("clampReasoningEffort", () => {
+  it("keeps a level at or below the model's highest", () => {
+    expect(clampReasoningEffort("cline-pass/glm-5.2", "low")).toBe("low");
+    expect(clampReasoningEffort("cline-pass/glm-5.2", "xhigh")).toBe("xhigh");
+  });
+
+  it("caps a level above it", () => {
+    expect(clampReasoningEffort("cline-pass/glm-5.2", "max")).toBe("xhigh");
+    expect(clampReasoningEffort("some-brand-new-model", "xhigh")).toBe("high");
+  });
+
+  it("drops the level for a model without effort control", () => {
+    expect(clampReasoningEffort("cline-pass/minimax-m3", "high")).toBeUndefined();
   });
 });

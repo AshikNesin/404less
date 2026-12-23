@@ -6,10 +6,6 @@ production, on Node or on Cloudflare Workers.
 ## Prerequisites
 
 - **Node.js 24** (`engines` in `package.json`) and **pnpm**.
-- **portless**, installed globally (`npm install -g portless`): `pnpm dev` runs
-  through it to serve `https://groot.localhost`. `PORTLESS=0` bypasses the
-  proxy, but the `portless` command must still exist. See
-  [Portless & HTTPS](./guides/portless-https.md).
 - Nothing for the database: SQLite ships inside `better-sqlite3`.
 - For Cloudflare: a Cloudflare account; `wrangler` is a dev dependency.
 
@@ -33,38 +29,39 @@ schema runs on Node (`process.env`) and Workers (bindings). Empty strings count
 as unset. In production (`NODE_ENV=production`) the variables marked
 **required** must be set and the development fallbacks are refused.
 
-| Variable                                                                                | Dev default                                     | Production                     | Notes                                                                                              |
-| --------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                                                              | `development`                                   | `production`                   | `test` is set by the test setup                                                                    |
-| `DATABASE_URL`                                                                          | `file:./data/dev.db`                            | `file:/data/prod.db` (default) | Node only; Workers bind D1. `:memory:` is accepted                                                 |
-| `UPLOADS_DIR`                                                                           | `./local/uploads`                               | `/data/uploads` (default)      | Node only; uploads folder. Production default sits beside the database                             |
-| `PORT`                                                                                  | `3000`                                          | injected by the host           | Node only                                                                                          |
-| `JWT_SECRET_KEY`                                                                        | dev-only fallback                               | **required**, ≥ 32 characters  | HS256 signing key                                                                                  |
-| `ADMIN_AUTH_KEY`                                                                        | dev-only fallback                               | **required**                   | Value of the `X-Admin-Auth-Key` header                                                             |
-| `RP_NAME`                                                                               | `Groot`                                         | optional                       | Passkey display name                                                                               |
-| `RP_ID`                                                                                 | `localhost`                                     | **required**, your domain      | Passkey relying party id; under portless see [Portless & HTTPS](./guides/portless-https.md)        |
-| `ORIGIN`                                                                                | `http://localhost:3000`                         | **required**, `https://…`      | Passkey origin; must be a URL                                                                      |
-| `CORS_ALLOWED_ORIGINS`                                                                  | empty (reflects the requesting origin)          | comma-separated list           | Only needed for cross-origin callers                                                               |
-| `LOG_LEVEL`                                                                             | `debug` (dev) / `info` (prod) / `silent` (test) | optional                       | `trace` `debug` `info` `warn` `error` `fatal` `silent`                                             |
-| `SENTRY_DSN`, `SENTRY_RELEASE`                                                          | unset                                           | optional                       | Error reporting through `config.sentry`; see [Sentry source maps](./guides/sentry-source-maps.md)  |
-| `SENTRY_ORG`, `SENTRY_AUTH_TOKEN`, `SENTRY_PROJECT`, `SOURCE_COMMIT`                    | unset                                           | build-time only                | Source map upload and the release name; not part of `envSchema`                                    |
-| `CLOUDFLARE_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_GATEWAY_ID`, `DEFAULT_MODEL` | unset                                           | optional                       | Read by app code that builds an `@groot/ai` client; see [AI inference](./features/ai-inference.md) |
-| `PUSHOVER_USER_KEY`, `PUSHOVER_API_TOKEN`                                               | unset                                           | optional                       | Push notification when the Node server starts in production                                        |
+| Variable                                                                                | Dev default                                     | Production                       | Notes                                                                                              |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                                              | `development`                                   | `production`                     | `test` is set by the test setup                                                                    |
+| `DATABASE_URL`                                                                          | `file:./data/dev.db`                            | `file:/data/prod.db` (default)   | Node only; Workers bind D1. `:memory:` is accepted                                                 |
+| `UPLOADS_DIR`                                                                           | `./local/uploads`                               | `/data/uploads` (default)        | Node only; uploads folder. Production default sits beside the database                             |
+| `PORT`                                                                                  | `3000`                                          | injected by the host             | Node only                                                                                          |
+| `JWT_SECRET_KEY`                                                                        | dev-only fallback                               | **required**, ≥ 32 characters    | HS256 signing key                                                                                  |
+| `ADMIN_AUTH_KEY`                                                                        | dev-only fallback                               | **required**, ≥ 32 characters    | Value of the `X-Admin-Auth-Key` header                                                             |
+| `RP_NAME`                                                                               | `Groot`                                         | optional                         | Passkey display name                                                                               |
+| `RP_ID`                                                                                 | `ORIGIN`'s hostname                             | optional, defaults from `ORIGIN` | Passkey relying party id; under portless see [Portless & HTTPS](./guides/portless-https.md)        |
+| `ORIGIN`                                                                                | `http://localhost:3000`                         | **required**, `https://…`        | Passkey origin; must be a URL                                                                      |
+| `CORS_ALLOWED_ORIGINS`                                                                  | empty (allows only the app's own `ORIGIN`)      | comma-separated list             | Only needed for cross-origin callers                                                               |
+| `LOG_LEVEL`                                                                             | `debug` (dev) / `info` (prod) / `silent` (test) | optional                         | `trace` `debug` `info` `warn` `error` `fatal` `silent`                                             |
+| `SENTRY_DSN`, `SENTRY_RELEASE`                                                          | unset                                           | optional                         | Error reporting through `config.sentry`; see [Sentry source maps](./guides/sentry-source-maps.md)  |
+| `SENTRY_ORG`, `SENTRY_AUTH_TOKEN`, `SENTRY_PROJECT`, `SOURCE_COMMIT`                    | unset                                           | build-time only                  | Source map upload and the release name; not part of `envSchema`                                    |
+| `TINY_AIGW_BASE_URL`, `TINY_AIGW_API_KEY`                                               | unset                                           | optional                         | tiny-ai-gateway for `@groot/ai`; the key is optional. Wins over Cloudflare when the URL is set     |
+| `CLOUDFLARE_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_GATEWAY_ID`, `DEFAULT_MODEL` | unset                                           | optional                         | Read by app code that builds an `@groot/ai` client; see [AI inference](./features/ai-inference.md) |
+| `PUSHOVER_USER_KEY`, `PUSHOVER_API_TOKEN`                                               | unset                                           | optional                         | Push notification when the Node server starts in production                                        |
 
 Non-secret settings (rate limits, job tuning, ...) are derived from these in
 `packages/core/src/config.ts` and overridden in `apps/web/src/server/config.ts`;
 [Config](./reference/config.md#env-vs-config) covers that split and what adding
 a variable involves. LLM provider keys such as `OPENAI_API_KEY` are not in the
-schema: the provider SDKs behind `@groot/ai` read them from `process.env` when
-no `apiKey` is passed.
+schema: `@groot/ai` reads no variable by itself, so an app that calls a provider
+directly adds its key to its own env schema and passes it in.
 
 Generate secrets with `openssl rand -base64 48 | tr -d '/+=' | cut -c1-48`.
 
 ## Local development
 
 ```bash
-pnpm dev                 # https://groot.localhost (portless) — migrates + seeds first
-PORTLESS=0 pnpm dev      # http://localhost:3000
+pnpm dev                 # http://localhost:3000, migrates + seeds first
+pnpm dev:portless        # https://groot.localhost, optional (see Portless & HTTPS)
 pnpm dev:worker          # the Worker in workerd with a local D1 + R2 (http://localhost:8787)
 ```
 
@@ -112,7 +109,7 @@ in [Background jobs](./features/jobs.md).
 ## Verify the stack
 
 ```bash
-BASE=https://groot.localhost   # http://localhost:3000 under PORTLESS=0
+BASE=http://localhost:3000   # https://groot.localhost under pnpm dev:portless
 curl $BASE/health
 TOKEN=$(curl -s -X POST $BASE/api/v1/auth/login \
   -H "Content-Type: application/json" \

@@ -1,7 +1,7 @@
 // App shell: a quiet sidebar (brand, site switcher, site-scoped nav, team nav,
 // account) and an inset content panel. Mobile gets a top bar + drawer.
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@groot/shell/store/auth";
 import {
   DropdownMenu,
@@ -35,12 +35,13 @@ import { cn } from "../lib/utils";
 import { meQuery, useSites } from "../features/sites/queries";
 import { Button } from "./ui/button";
 import { Skeleton } from "./ui/skeleton";
+import { useToast } from "./ui/toast";
 
 /**
  * The mark: a "4" whose crossbar runs on into an arrow: 404, moved past.
  * Graphite tile, white glyph. Same geometry as public/favicon.svg.
  */
-export function BrandMark({ className }: { className?: string }) {
+function BrandMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
       <rect width="32" height="32" rx="8" className="fill-primary" />
@@ -49,26 +50,6 @@ export function BrandMark({ className }: { className?: string }) {
         <path d="M17.5 7.5 7.5 19.5h17" />
         <path d="m21.5 16 3.5 3.5-3.5 3.5" />
       </g>
-    </svg>
-  );
-}
-
-/** The mark without its tile, in the current text color, for inline use. */
-export function BrandGlyph({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 32 32"
-      className={className}
-      aria-hidden
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M17.5 7.5v18" />
-      <path d="M17.5 7.5 7.5 19.5h17" />
-      <path d="m21.5 16 3.5 3.5-3.5 3.5" />
     </svg>
   );
 }
@@ -85,7 +66,7 @@ export function Brand({ className }: { className?: string }) {
 }
 
 /** The site the sidebar is scoped to: the route's, else the last visited, else the first. */
-export function useActiveSite(): { site: Site | null; sites: Site[]; isPending: boolean } {
+function useActiveSite(): { site: Site | null; sites: Site[]; isPending: boolean } {
   const { siteId } = useParams<{ siteId?: string }>();
   const sitesQ = useSites();
   const sites = sitesQ.data ?? [];
@@ -243,52 +224,48 @@ function SiteSwitcher({
   const hrefFor = (s: Site) => `/app/sites/${s.id}${section ? `/${section}` : ""}`;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="flex h-12 w-full cursor-pointer items-center gap-2.5 rounded-lg border border-sidebar-border bg-background px-2.5 text-left shadow-xs hover:bg-foreground/[0.02] aria-expanded:bg-foreground/[0.02]"
-        >
-          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-foreground/[0.06] text-foreground">
-            <Globe className="size-3.5" />
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            className="flex h-12 w-full cursor-pointer items-center gap-2.5 rounded-lg border border-sidebar-border bg-background px-2.5 text-left shadow-xs hover:bg-foreground/[0.02] aria-expanded:bg-foreground/[0.02]"
+          />
+        }
+      >
+        <span className="grid size-7 shrink-0 place-items-center rounded-md bg-foreground/[0.06] text-foreground">
+          <Globe className="size-3.5" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-[0.8125rem] font-medium">
+            {active?.name ?? "Select a site"}
           </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[0.8125rem] font-medium">
-              {active?.name ?? "Select a site"}
-            </span>
-            {/* the name defaults to the domain: don't print it twice */}
-            {(!active || active.domain !== active.name) && (
-              <span className="truncate text-meta">
-                {active?.domain ?? `${sites.length} sites`}
-              </span>
-            )}
-          </span>
-          <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
-        </button>
+          {/* the name defaults to the domain: don't print it twice */}
+          {(!active || active.domain !== active.name) && (
+            <span className="truncate text-meta">{active?.domain ?? `${sites.length} sites`}</span>
+          )}
+        </span>
+        <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-[13.5rem]">
         <DropdownMenuLabel>Sites</DropdownMenuLabel>
         {sites.map((s) => (
           <DropdownMenuItem
             key={s.id}
-            asChild
             className={cn(s.id === active?.id && "bg-foreground/[0.05] font-medium")}
+            render={<Link to={hrefFor(s)} />}
           >
-            <Link to={hrefFor(s)}>
-              <span className="min-w-0 flex-1 truncate">{s.name}</span>
-              {s.open_links > 0 && (
-                <span className="num rounded bg-destructive/10 px-1 text-[0.6875rem] font-medium text-destructive">
-                  {s.open_links}
-                </span>
-              )}
-              {s.id === active?.id && <Check />}
-            </Link>
+            <span className="min-w-0 flex-1 truncate">{s.name}</span>
+            {s.open_links > 0 && (
+              <span className="num rounded bg-destructive/10 px-1 text-[0.6875rem] font-medium text-destructive">
+                {s.open_links}
+              </span>
+            )}
+            {s.id === active?.id && <Check />}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/app/sites/new">
-            <Plus /> Add site
-          </Link>
+        <DropdownMenuItem render={<Link to="/app/sites/new" />}>
+          <Plus /> Add site
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -305,8 +282,8 @@ function DemoBanner() {
       <span className="min-w-0 flex-1 text-foreground/80">
         You’re exploring a read-only demo with sample data.
       </span>
-      <Button size="sm" asChild>
-        <a href="/self-host">Deploy your own</a>
+      <Button size="sm" render={<a href="/self-host" />}>
+        Deploy your own
       </Button>
     </div>
   );
@@ -314,40 +291,48 @@ function DemoBanner() {
 
 function AccountFooter() {
   const me = useQuery(meQuery);
-  const qc = useQueryClient();
+  const toast = useToast();
   const logout = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
   const email = me.data?.user.email;
   return (
     <div className="border-t border-sidebar-border p-2">
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent"
-          >
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-[0.6875rem] font-semibold uppercase">
-              {email?.[0] ?? "…"}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-foreground/80">
-              {email ?? "Account"}
-            </span>
-            <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
-          </button>
+        <DropdownMenuTrigger
+          render={
+            <button
+              type="button"
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent"
+            />
+          }
+        >
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-[0.6875rem] font-semibold uppercase">
+            {email?.[0] ?? "…"}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-foreground/80">
+            {email ?? "Account"}
+          </span>
+          <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start" className="w-[13.5rem]">
           <DropdownMenuLabel>Signed in as</DropdownMenuLabel>
           <div className="truncate px-2 pb-1.5 text-[0.8125rem]">{email}</div>
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <a href="https://github.com/AshikNesin/404less" target="_blank" rel="noreferrer">
-              <Globe /> Docs &amp; source
-            </a>
+          <DropdownMenuItem
+            render={
+              <a href="https://github.com/AshikNesin/404less" target="_blank" rel="noreferrer" />
+            }
+          >
+            <Globe /> Docs &amp; source
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={async () => {
-              await logout();
-              qc.clear();
+              try {
+                await logout();
+              } catch {
+                // signed out here, but the server did not confirm it
+                toast("error", "Could not reach the server. Your session may still be active.");
+              }
               navigate("/login");
             }}
           >

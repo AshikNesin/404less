@@ -19,6 +19,12 @@ in the open-source repo, so 404less's version is written from scratch on the gro
 Easing curves, press feedback and reduced-motion handling follow Emil Kowalski's
 [design engineering skill](https://github.com/emilkowalski/skills/tree/main/skills/emil-design-eng).
 
+## UI kit
+
+`@groot/ui` vendors components from
+[Fluid Functionalism](https://www.fluidfunctionalism.com) in
+`packages/ui/vendor/fluid/`; its license is in that folder.
+
 ## Assets
 
 ### Agent brand marks

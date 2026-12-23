@@ -15,7 +15,7 @@ import {
 
 export type TeamSite = { id: string; name: string; domain: string; site_key: string };
 
-export async function teamSites(env: Env, teamId: string): Promise<TeamSite[]> {
+async function teamSites(env: Env, teamId: string): Promise<TeamSite[]> {
   return db
     .select({
       id: websites.id,

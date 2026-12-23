@@ -15,30 +15,41 @@ import { sessionMiddleware } from "./middlewares/session.middleware";
 import type { AppBindings } from "./types";
 import { staticAssets } from "./worker/static-assets";
 
-/** What a runtime supplies: its env source and adapters. Everything else is the app's. */
-export type WebRuntime = Omit<BootstrapOptions, "config">;
+/**
+ * What a runtime supplies: its env source and adapters, how it tells clients
+ * apart and where rate limits are counted. Everything else is the app's.
+ */
+export type WebRuntime = Omit<BootstrapOptions, "config"> &
+  Pick<CreateAppOptions, "clientAddress" | "rateLimitStore">;
 
 /**
  * The public widget contract, frozen forever: customer 404 pages call these
  * from their own origin (no credentials), so they answer any origin with
  * `Access-Control-Allow-Origin: *` instead of the app's CORS allow-list.
  */
-export const WIDGET_PATHS = ["/api/track", "/api/suggestions"];
+const WIDGET_PATHS = ["/api/track", "/api/suggestions"];
+
+/**
+ * /mcp answers any origin too: browser-based MCP clients call it with an API
+ * key in the Authorization header, never with the session cookie.
+ */
+const OPEN_CORS_PATHS = [...WIDGET_PATHS, "/mcp"];
 
 /**
  * The one boot sequence for the Node and Workers entries and the test setup:
  * bootstrap core with the app config, then build the HTTP app.
  */
 export function startWebApp(runtime: WebRuntime) {
-  bootstrap({ ...runtime, config: appConfig });
-  return createWebApp();
+  const { clientAddress, rateLimitStore, ...adapters } = runtime;
+  bootstrap({ ...adapters, config: appConfig });
+  return createWebApp({ clientAddress, rateLimitStore });
 }
 
 /** The HTTP app shared by the Node and Workers entries. */
 export function createWebApp(options: Omit<CreateAppOptions, "routes" | "openCorsPaths"> = {}) {
   return createApp({
     ...options,
-    openCorsPaths: WIDGET_PATHS,
+    openCorsPaths: OPEN_CORS_PATHS,
     routes(app) {
       // Public: paths are external contracts; never move them.
       app.route("/", embed); // GET /embed.js

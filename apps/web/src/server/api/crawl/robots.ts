@@ -33,8 +33,7 @@ export function parseRobots(origin: string, body: string): Robots {
     sawRule = true;
     for (const agent of currentAgents) {
       const set = groups.get(agent) ?? [];
-      if (value === "")
-        set.length = 0; // empty Disallow => allow everything for this group
+      if (value === "") set.length = 0; // empty Disallow => allow everything for this group
       else set.push(value);
       groups.set(agent, set);
     }

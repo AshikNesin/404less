@@ -4,9 +4,9 @@
     "repo": "https://github.com/AshikNesin/groot"
   },
   "last_sync": {
-    "version": "3.0.0",
-    "commit": "1a38cc221122ba029a6820bcab9ea7f3ca9f402b",
-    "date": "2026-10-31T13:05:33.718Z"
+    "version": "3.6.0",
+    "commit": "1279718f7b5fa5b86debc24114a9c10752b6c8dd",
+    "date": "2026-12-23T10:37:10.523Z"
   },
   "additional_exclusions": [
     "vitest.config.worker.ts",
@@ -15,11 +15,8 @@
     "docs/DESIGN.md",
     "docs/demo/**",
     "tests/server/jobs/**",
-    "tests/server/api/auth.test.ts",
-    "tests/server/api/passkey.test.ts",
-    "tests/server/api/settings.test.ts",
-    "tests/server/api/storage.test.ts",
-    "tests/server/api/todos.test.ts",
-    ".agents/skills/verify-404less/**"
+    "tests/server/api/**",
+    ".agents/skills/verify-404less/**",
+    ".agents/skills/verify-groot/**"
   ]
 }

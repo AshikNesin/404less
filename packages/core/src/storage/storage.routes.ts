@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
+import { routeBodyLimit } from "../middlewares/body-limit.middleware";
 import { storageRateLimiter, uploadRateLimiter } from "../middlewares/rate-limit.middleware";
 import { parseBody, parseForm, parseParams, parseQuery } from "../utils/controller.utils";
 import { noContent, ok } from "../utils/api-response.utils";
@@ -9,6 +9,8 @@ import {
   deleteFilesSchema,
   deleteFolderSchema,
   downloadFileSchema,
+  downloadFolderSchema,
+  isActiveContentType,
   listFilesSchema,
   renameFileSchema,
   uploadFilesSchema,
@@ -29,7 +31,8 @@ router.get("/files", async (c) => {
 router.post(
   "/files/upload",
   uploadRateLimiter,
-  bodyLimit({ maxSize: MAX_UPLOAD_BYTES }),
+  // Replaces the app's 1 MB API limit, wherever this router is mounted.
+  routeBodyLimit(MAX_UPLOAD_BYTES),
   async (c) => {
     const form = await parseForm(c, uploadFilesSchema);
     return ok(
@@ -45,13 +48,22 @@ router.post(
   },
 );
 
+/**
+ * Text without a declared charset is decoded by browsers as windows-1252, so a
+ * UTF-8 file viewed inline shows mojibake ("✓" as "âœ“"). Uploads are UTF-8 in
+ * practice: say so when the stored type names no charset.
+ */
+function withTextCharset(contentType: string): string {
+  if (!/^text\//i.test(contentType) || /;\s*charset=/i.test(contentType)) return contentType;
+  return `${contentType}; charset=utf-8`;
+}
+
 router.get("/files/download", async (c) => {
   const query = parseQuery(c, downloadFileSchema);
   const file = await storageService.downloadFile({ filePath: query.filePath });
-  // Uploaded HTML/SVG/XML/JS would run script on the app's origin if rendered inline.
-  const active = /html|svg|xml|javascript/i.test(file.contentType);
+  const active = isActiveContentType(file.contentType);
   return c.body(file.bytes, 200, {
-    "Content-Type": file.contentType,
+    "Content-Type": withTextCharset(file.contentType),
     "Content-Disposition": `${active ? "attachment" : "inline"}; ${sanitizeFileName(file.fileName)}`,
     "X-Content-Type-Options": "nosniff",
   });
@@ -71,6 +83,23 @@ router.put("/files/rename", async (c) => {
 router.post("/folders", async (c) => {
   const body = await parseBody(c, createFolderSchema);
   return ok(c, await storageService.createFolder({ folderPath: body.folderPath }));
+});
+
+/**
+ * The folder as a ZIP, streamed: files are read one chunk at a time as the
+ * client takes them. `Content-Length` is exact, so the browser shows progress.
+ */
+router.get("/folders/download", async (c) => {
+  const query = parseQuery(c, downloadFolderSchema);
+  const zip = await storageService.downloadFolder({ folderPath: query.folderPath });
+  return c.body(zip.stream, 200, {
+    "Content-Type": "application/zip",
+    "Content-Length": String(zip.size),
+    "Content-Disposition": `attachment; ${sanitizeFileName(zip.fileName)}`,
+    "X-Content-Type-Options": "nosniff",
+    // Sizes are fixed up front: a transform (gzip) on the way would break them.
+    "Cache-Control": "no-store, no-transform",
+  });
 });
 
 router.delete("/folders/:folderPath{.+}", async (c) => {
