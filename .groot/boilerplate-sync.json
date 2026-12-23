@@ -15,11 +15,8 @@
     "docs/DESIGN.md",
     "docs/demo/**",
     "tests/server/jobs/**",
-    "tests/server/api/auth.test.ts",
-    "tests/server/api/passkey.test.ts",
-    "tests/server/api/settings.test.ts",
-    "tests/server/api/storage.test.ts",
-    "tests/server/api/todos.test.ts",
-    ".agents/skills/verify-404less/**"
+    "tests/server/api/**",
+    ".agents/skills/verify-404less/**",
+    ".agents/skills/verify-groot/**"
   ]
 }
