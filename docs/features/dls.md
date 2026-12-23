@@ -1,7 +1,7 @@
 # The Groot DLS (Design Language System)
 
 This document is the source of truth for how groot UI looks and behaves. The
-stack is **Tailwind v4 (CSS-first) + shadcn-style primitives (Radix) + cva**
+stack is **Tailwind v4 (CSS-first) + shadcn-style primitives (Base UI) + cva**
 in [`@groot/ui`](../../packages/ui), with rules adapted from
 [Cloudflare Kumo](https://kumo-ui.com)'s design skill (MIT). We build our own
 system; Kumo is the reference, not a dependency. Why, and the alternatives
@@ -92,12 +92,35 @@ Icon buttons follow the same steps (`icon-xs` size-6, `icon-sm` size-7,
 | Controls (button, input, select trigger, textarea, input group, tabs) | `rounded-xl`         |
 | Items inside a control or menu (tab trigger, menu / select item)      | `rounded-lg`         |
 | Page surfaces (`Card`, panels, table frames)                          | `rounded-2xl`        |
-| Modal surfaces (`Dialog`, `AlertDialog`, command palette)             | `rounded-3xl`        |
+| Modal surfaces (`Dialog`, `AlertDialog`)                              | `rounded-3xl`        |
 | Floating surfaces (dropdown, select menu, toast)                      | `rounded-xl`         |
 | Inset blocks (code / JSON / log blocks, notices, `Alert`), icon tiles | `rounded-xl`         |
 | Small inline (kbd, inline code), tooltip                              | `rounded-md` / `-lg` |
 | Pills: `Badge`                                                        | `rounded-4xl`        |
 | Pills: avatars, status dots                                           | `rounded-full`       |
+
+**The command menu is vendored.** The ⌘K palette (`@groot/ui/command-menu`)
+is the [Fluid Functionalism](https://www.fluidfunctionalism.com/docs/command-menu)
+command menu, kept close to upstream so it can be re-synced: it brings its own
+radii, 13px row type, spring motion and fluid hover fill. Its colours still
+come from groot tokens (the "Fluid Functionalism tokens" block in
+`packages/shell/src/index.css`), and its support code lives in
+`packages/ui/vendor/fluid/` (see the README there). Restyle it through those
+tokens, not by editing the vendored files. The older cmdk-based
+`@groot/ui/command` (`Command`, `CommandDialog`, …) is deprecated in its
+favour and is removed in the next major.
+
+**Keyboard shortcuts go through `@groot/ui/hotkeys`.** It holds the combo
+grammar (`parseShortcut`, `matchesShortcut`, `formatShortcut`, `useIsMac`;
+`"mod+k"` is ⌘K on a Mac and Ctrl+K elsewhere), the one `isEditable` check,
+and `useHotkey(combo, handler, { scope?, inFields?, open?, within?, enabled? })`.
+Every hotkey shares one window listener and one precedence, so a press runs
+one handler: a `"dialog"` hotkey whose dialog is open answers first (the ⌘K
+combo closes the palette); while any dialog is open nothing else answers;
+otherwise a `"dialog"` hotkey beats a `"global"` one, and the most recently
+bound wins. A bare key (`"/"`) stays out of text fields unless `inFields` is
+set. The command menu's `CommandMenuDialog` binds its combo this way and
+re-exports the grammar, so `@groot/ui/command-menu` imports keep working.
 
 A hand-rolled frame matches the primitive it stands in for: a table frame is
 `rounded-2xl bg-card ring-1 ring-foreground/10` (as `Card`); a field-like
@@ -108,6 +131,24 @@ wrapper (a code editor in a form) is `rounded-xl border border-input` (as
 above `--card` in dark mode so they show on cards), with no ring. Outline
 buttons are transparent in light mode, so they take the surface they sit on;
 in dark mode they add a faint `bg-input/30`.
+
+## Motion
+
+Motion follows [Fluid Functionalism](https://www.fluidfunctionalism.com)'s
+rule that motion carries information, and it lives in the primitives
+(`@groot/ui/motion` holds the shared pieces):
+
+- **Springs.** `spring.moderate` (160ms, no bounce) for short travel such as
+  indicators and highlights; `spring.slow` (240ms, a slight bounce) for panels.
+  Exits are faster than entrances.
+- **Modal surfaces** (`Dialog`, `AlertDialog`, `Tooltip`) spring in and stay
+  mounted through their exit (`useModalPresence`), so closing animates. The page
+  behind a closing dialog stays inert for that exit (about 160ms).
+- **Fluid hover.** Menus, selects and the command menu draw one highlight that
+  glides to the active row (`FluidHighlight`) instead of colouring each row;
+  `TabsList` slides its selected pill or underline the same way.
+- **Reduced motion** turns every transition instant. Client tests set
+  `MotionGlobalConfig.skipAnimations` (tests/client/setup.ts).
 
 ## Which primitive to use
 
@@ -128,6 +169,7 @@ on the common cases.
 | Destructive confirmation   | `const confirm = useConfirm()` (`@groot/ui/primitives`), then `await confirm({ title, destructive: true })`                                                              | a bespoke `Dialog`: it closes on an outside click, while a confirm closes only by its buttons or Escape                                              |
 | A dialog holding a draft   | `<DialogContent dismissOnOutsideClick={false}>`                                                                                                                          | letting a stray outside click discard input that is expensive to re-enter                                                                            |
 | Scrolling dialog content   | `DialogBody` between `DialogHeader` and `DialogFooter` (header and footer stay pinned)                                                                                   | a hand-rolled `overflow-y-auto` wrapper                                                                                                              |
+| A breadcrumb trail         | `<Breadcrumbs page={name}><Link to="/parent">Parent</Link></Breadcrumbs>` (`@groot/ui/breadcrumb`): children are the ancestor links, `page` the current page             | composing `BreadcrumbList` / `BreadcrumbItem` / `BreadcrumbSeparator` by hand (a separator nested inside an item is invalid list markup)             |
 | Icon sizing                | `size-4` / `size-3.5`                                                                                                                                                    | `h-4 w-4`                                                                                                                                            |
 | Icon spacing in a button   | nothing — `Button` already sets `gap`                                                                                                                                    | `mr-2` on the icon                                                                                                                                   |
 | Any text treatment         | `Text` / `metaLabelClass` / `monoClass` from `@groot/ui`                                                                                                                 | ad-hoc `text-*` sizes, `tracking-*`, `font-bold`, inline `font-mono` at full size                                                                    |
@@ -145,7 +187,7 @@ hand-rolled copies), not preemptively. Charts, date pickers, comboboxes, tag
 inputs, meters and toolbars are deliberately absent; build them against our
 tokens when a feature needs one.
 
-## Rules (adapted from Kumo, re-derived for Radix)
+## Rules (adapted from Kumo, re-derived for Base UI)
 
 | #   | Rule                                                                                   | Enforced                     |
 | --- | -------------------------------------------------------------------------------------- | ---------------------------- |
@@ -178,17 +220,19 @@ runs on every commit through the `vp staged` pre-commit hook
 (`vite.config.ts`) and in CI as a step of `.github/workflows/test.yml`, which
 catches `--no-verify` commits.
 
-| Rule                      | Catches                                                | Exempt                                                |
-| ------------------------- | ------------------------------------------------------ | ----------------------------------------------------- |
-| `raw-palette-color`       | `text-gray-500`, `bg-red-100`, …                       | `packages/shell/src/index.css`                        |
-| `hand-rolled-card`        | a line with `rounded-*`, `border` and `bg-card`        | `card.tsx`                                            |
-| `raw-table-element`       | `<table>`, `<thead>`, `<tbody>`                        | `table.tsx`                                           |
-| `redundant-icon-margin`   | `mr-*`/`ml-*` on an icon inside a gap-spaced component | —                                                     |
-| `legacy-icon-sizing`      | square `h-N w-N`                                       | —                                                     |
-| `tracking-modified`       | `tracking-tight` … `tracking-widest`                   | `typography.tsx` (`metaLabelClass`)                   |
-| `font-bold`               | `font-bold`                                            | —                                                     |
-| `transition-colors-hover` | `transition-colors`, `transition-all`                  | all of `packages/ui/src/` (primitives own motion)     |
-| `inline-mono-full-step`   | `font-mono text-sm` (or `base`, `lg`, `xl`)            | `typography.tsx`, `command.tsx`, `CommandPalette.tsx` |
+| Rule                      | Catches                                                | Exempt                                                   |
+| ------------------------- | ------------------------------------------------------ | -------------------------------------------------------- |
+| `raw-palette-color`       | `text-gray-500`, `bg-red-100`, …                       | `packages/shell/src/index.css`                           |
+| `ring-alpha`              | `ring-ring/50`: a focus ring under 3:1 contrast        | —                                                        |
+| `loading-three-dots`      | `Loading...` instead of `Loading…`                     | —                                                        |
+| `hand-rolled-card`        | a line with `rounded-*`, `border` and `bg-card`        | `card.tsx`                                               |
+| `raw-table-element`       | `<table>`, `<thead>`, `<tbody>`                        | `table.tsx`                                              |
+| `redundant-icon-margin`   | `mr-*`/`ml-*` on an icon inside a gap-spaced component | —                                                        |
+| `legacy-icon-sizing`      | square `h-N w-N`                                       | —                                                        |
+| `tracking-modified`       | `tracking-tight` … `tracking-widest`                   | `typography.tsx` (`metaLabelClass`)                      |
+| `font-bold`               | `font-bold`                                            | —                                                        |
+| `transition-colors-hover` | `transition-colors`, `transition-all`                  | `packages/ui/src/` and `vendor/` (primitives own motion) |
+| `inline-mono-full-step`   | `font-mono text-sm` (or `base`, `lg`, `xl`)            | `typography.tsx`, `command.tsx`, `CommandPalette.tsx`    |
 
 An exemption goes in the rule's `allow` list in the script, with a comment
 saying why.

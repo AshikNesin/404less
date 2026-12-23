@@ -8,8 +8,11 @@ const DIR = new URL(".", import.meta.url).pathname;
 const FPS = 30;
 const W = 1920,
   H = 1080;
+// oxlint-disable-next-line repo/no-raw-env -- standalone script: no app env is loaded
 const outFile = process.env.OUT ?? `${DIR}/404less-demo.mp4`;
+// oxlint-disable-next-line repo/no-raw-env -- standalone script: no app env is loaded
 const framesOnly = process.env.FRAMES; // e.g. "0,90,300" → write PNG stills instead of a video
+// oxlint-disable-next-line repo/no-raw-env -- standalone script: no app env is loaded
 const range = process.env.RANGE?.split(",").map(Number); // optional [startSec, endSec]
 
 const browser = await chromium.launch();

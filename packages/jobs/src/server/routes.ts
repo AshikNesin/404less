@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import type { AppEnv } from "@groot/core/types";
-import { Boom } from "@groot/core/errors";
+import { requireAdmin } from "@groot/core/session";
 import { ok } from "@groot/core/utils/api-response.utils";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import * as queue from "./queue";
 import * as queries from "./queries";
+import { jobNotFound } from "./transitions";
 import {
   bulkRerunSchema,
   createJobSchema,
@@ -13,8 +14,15 @@ import {
   scheduleJobSchema,
 } from "./validation";
 
-/** Admin API behind JWT: `/api/v1/jobs`. */
+/**
+ * The jobs dashboard's API, `/api/v1/jobs`: admin-only. It creates jobs with
+ * any registered handler and payload, rewrites schedules and purges the queue,
+ * so a session that is merely signed in is refused here (`403`), whichever app
+ * mounts this router.
+ */
 export const jobRoutes = new Hono<AppEnv>();
+
+jobRoutes.use(requireAdmin);
 
 jobRoutes.post("/", async (c) => {
   const { jobName, data, options } = await parseBody(c, createJobSchema);
@@ -58,14 +66,15 @@ const jobIdParam = (c: { req: { param(name: string): string | undefined } }) =>
   parseStringParam(c.req.param("jobId"), "jobId");
 
 jobRoutes.get("/:jobId", async (c) => {
-  const job = await queries.getJobById(jobIdParam(c));
-  if (!job) throw Boom.notFound("Job not found", null, "JOB_NOT_FOUND");
+  const jobId = jobIdParam(c);
+  const job = await queries.getJobById(jobId);
+  if (!job) throw jobNotFound(jobId);
   return ok(c, job);
 });
 
 jobRoutes.get("/:jobId/logs", async (c) => {
-  const { afterId } = parseQuery(c, getLogsQuerySchema);
-  return ok(c, await queries.getJobLogs({ jobId: jobIdParam(c), afterId }));
+  const { afterId, limit } = parseQuery(c, getLogsQuerySchema);
+  return ok(c, await queries.getJobLogs({ jobId: jobIdParam(c), afterId, limit }));
 });
 
 jobRoutes.delete("/:jobId", async (c) => {

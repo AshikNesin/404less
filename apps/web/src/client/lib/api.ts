@@ -21,7 +21,7 @@ export async function api<T = unknown>(path: string, opts?: RequestInit): Promis
   if (res.status === 401 && !path.startsWith("/api/v1/auth")) {
     // the session is gone: <ProtectedRoute> switches to the sign-in page; the
     // request still settles so React Query never holds a pending fetch
-    useAuthStore.getState().clearAuth();
+    if (useAuthStore.getState().user) useAuthStore.getState().clearAuth();
     throw new ApiError("Your session has ended. Sign in again.", 401, {});
   }
   const text = await res.text();

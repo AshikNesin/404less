@@ -10,8 +10,9 @@ import {
   siteForUser,
   siteOverview,
 } from "./sites.service";
+import { jsonBody } from "../../lib/body";
 import type { AppBindings, Env } from "../../types";
-import { and, asc, count, desc, eq, max, min, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, max, min } from "drizzle-orm";
 import { batch, db, notFoundEvents, teamMembers, teams, users, websites } from "../../db";
 import { waitUntil } from "../../lib/background";
 import { getSite, startRun } from "../crawl/crawl.service";
@@ -64,7 +65,7 @@ sites.get("/teams", async (c) =>
 sites.post("/teams", async (c) => {
   // API keys are confined to their team; they cannot bootstrap new teams.
   if (c.get("bearerTeamId")) return c.json({ error: "not allowed with an api key" }, 403);
-  const { name } = await c.req.json().catch(() => ({ name: null }));
+  const { name } = await jsonBody(c);
   if (!name || typeof name !== "string" || name.length > 100)
     return c.json({ error: "invalid name" }, 400);
   const userId = c.get("userId");
@@ -89,9 +90,9 @@ sites.get("/sites", async (c) =>
 );
 
 sites.post("/sites", async (c) => {
-  const body = await c.req.json().catch(() => ({}));
-  const name = typeof body?.name === "string" ? body.name.trim().slice(0, 100) : "";
-  const domain = typeof body?.domain === "string" ? body.domain.trim() : "";
+  const body = await jsonBody(c);
+  const name = typeof body.name === "string" ? body.name.trim().slice(0, 100) : "";
+  const domain = typeof body.domain === "string" ? body.domain.trim() : "";
   if (!name || !domain) return c.json({ error: "name and domain required" }, 400);
   const userId = c.get("userId");
 
@@ -102,7 +103,7 @@ sites.post("/sites", async (c) => {
   const teams = bearerTeam
     ? await teamsForUser(c.env, userId, bearerTeam)
     : await teamsForUser(c.env, userId);
-  const team = body?.teamId
+  const team = body.teamId
     ? teams.find((t) => t.id === body.teamId)
     : bearerTeam
       ? (teams.find((t) => t.id === bearerTeam) ?? teams[0])
@@ -154,7 +155,7 @@ sites.patch("/sites/:id", async (c) => {
   if ("error" in found) return c.json({ error: found.error }, found.status as 403 | 404);
   if (found.role === "viewer") return c.json({ error: "viewers cannot change settings" }, 403);
   const site = found.site;
-  const body = await c.req.json().catch(() => ({}));
+  const body = await jsonBody(c);
 
   const codes = (v: unknown, fallback: string): string =>
     Array.isArray(v) && v.every((x) => Number.isInteger(x) && x >= 100 && x <= 599)
@@ -164,6 +165,8 @@ sites.patch("/sites/:id", async (c) => {
     Array.isArray(v) && v.every((x) => typeof x === "string" && x.trim() && x.length <= 200)
       ? JSON.stringify([...new Set(v.map((x: string) => x.trim()))].slice(0, 100))
       : fallback;
+  const intBetween = (v: unknown, min: number, max: number): number | undefined =>
+    typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : undefined;
   const ignore =
     body.ignore_status_codes !== undefined
       ? codes(body.ignore_status_codes, site.ignore_status_codes)
@@ -175,24 +178,14 @@ sites.patch("/sites/:id", async (c) => {
   const name =
     typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 100) : site.name;
   const notify =
-    typeof body?.notify_enabled === "boolean" ? (body.notify_enabled ? 1 : 0) : undefined;
-  const digest =
-    Number.isInteger(body?.digest_minutes) &&
-    body.digest_minutes >= 5 &&
-    body.digest_minutes <= 1440
-      ? body.digest_minutes
-      : undefined;
-  if (body?.digest_minutes !== undefined && digest === undefined)
+    typeof body.notify_enabled === "boolean" ? (body.notify_enabled ? 1 : 0) : undefined;
+  const digest = intBetween(body.digest_minutes, 5, 1440);
+  if (body.digest_minutes !== undefined && digest === undefined)
     return c.json({ error: "digest_minutes must be 5..1440" }, 400);
   const crawlEnabled =
-    typeof body?.crawl_enabled === "boolean" ? (body.crawl_enabled ? 1 : 0) : undefined;
-  const crawlMax =
-    Number.isInteger(body?.crawl_max_pages) &&
-    body.crawl_max_pages >= 1 &&
-    body.crawl_max_pages <= 500
-      ? body.crawl_max_pages
-      : undefined;
-  if (body?.crawl_max_pages !== undefined && crawlMax === undefined)
+    typeof body.crawl_enabled === "boolean" ? (body.crawl_enabled ? 1 : 0) : undefined;
+  const crawlMax = intBetween(body.crawl_max_pages, 1, 500);
+  if (body.crawl_max_pages !== undefined && crawlMax === undefined)
     return c.json({ error: "crawl_max_pages must be 1..500" }, 400);
 
   // optional fields keep their stored value when not sent

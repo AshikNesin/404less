@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getRequestListener, serve } from "@hono/node-server";
+import { getConnInfo } from "@hono/node-server/conninfo";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { env } from "@groot/core/env";
 import { config } from "@groot/core/config";
@@ -10,6 +11,8 @@ import { logger } from "@groot/core/logger";
 import { markShuttingDown } from "@groot/core/app";
 import type { ErrorReporter } from "@groot/core/errors";
 import { notificationService } from "@groot/core/notification/notification.service";
+import { memoryRateLimitStore } from "@groot/core/rate-limit/store";
+import { peerClientAddress } from "@groot/core/utils/client-ip";
 import { startWorkers, stopWorkers } from "@groot/jobs/server/worker";
 import { startWebApp } from "./app";
 import { openDatabase } from "./db/node";
@@ -40,6 +43,9 @@ const app = startWebApp({
   env: { SENTRY_RELEASE: process.env.SENTRY_RELEASE, ...process.env },
   db: (validated) => openDatabase(validated.DATABASE_URL),
   reportError: (error, context) => captureException?.(error, context),
+  // The socket peer, or the hop a TRUSTED_PROXIES proxy vouches for.
+  clientAddress: peerClientAddress((c) => getConnInfo(c).remote.address),
+  rateLimitStore: memoryRateLimitStore(),
 });
 
 if (config.sentry.dsn) {
@@ -48,13 +54,12 @@ if (config.sentry.dsn) {
     dsn: config.sentry.dsn,
     release: config.sentry.release,
     environment: env.NODE_ENV,
-    sendDefaultPii: true,
   });
   captureException = (error, extra) => Sentry.captureException(error, { extra });
 }
 const port = config.app.port;
 // What Workers would pass as `env`: vars plus the Durable Object stand-ins.
-const bindings = createNodeBindings();
+const bindings = createNodeBindings(process.env);
 /** Hono's fetch with the bindings attached (node-server's own env is kept alongside). */
 const fetchWithBindings = (request: Request, nodeEnv?: object) =>
   app.fetch(request, { ...nodeEnv, ...bindings });
@@ -87,7 +92,11 @@ async function main(): Promise<void> {
       );
   }
 
+  // A second signal while draining exits at once instead of draining twice.
+  let draining = false;
   const shutdown = async (signal: string) => {
+    if (draining) process.exit(1);
+    draining = true;
     logger.info(`${signal} received. Shutting down gracefully...`);
     markShuttingDown();
     // Give the load balancer a moment to stop routing traffic here.
@@ -97,7 +106,7 @@ async function main(): Promise<void> {
     process.exit(0);
   };
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
-    process.once(signal, () => void shutdown(signal));
+    process.on(signal, () => void shutdown(signal));
   }
 }
 

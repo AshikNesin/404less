@@ -46,8 +46,9 @@ Set these on the host; defaults and the full list are in the
 [setup guide](../setup-guide.md#environment-variables).
 
 - **Required**: `JWT_SECRET_KEY` (≥ 32 random characters), `ADMIN_AUTH_KEY`
-  (the `X-Admin-Auth-Key` header for user management), `RP_ID` and `ORIGIN`
-  (`app.example.com`, `https://app.example.com`; passkeys depend on them).
+  (≥ 32 random characters; the `X-Admin-Auth-Key` header for user management),
+  and `ORIGIN` (`https://app.example.com`; passkeys depend on it, and `RP_ID`
+  defaults to its hostname).
 - **Not needed**: `NODE_ENV` (`pnpm start` sets it), `DATABASE_URL` and
   `UPLOADS_DIR` (they default to the `/data` volume). Do not set `PORT`; the
   platform injects it.
@@ -61,8 +62,12 @@ with any of the required variables missing, and lists what is wrong.
 
 ## First user
 
-`pnpm db:seed` is for local development. In production create the first user
-through the admin API:
+`pnpm db:seed` is for local development. In production, open the app: while
+the database has no users, `/login` sends you to `/setup`, where you create the
+first account and are signed in as it. Once any user exists `/setup` redirects
+to `/login` and `POST /api/v1/auth/setup` answers 403.
+
+Further users (or a scripted first one) go through the admin API:
 
 ```bash
 curl -X POST https://app.example.com/api/v1/auth/users \
@@ -119,7 +124,8 @@ Node 26; revisit if either changes.
   `./local/uploads` otherwise. Set `UPLOADS_DIR` to move them.
 - **Graceful shutdown**: on `SIGTERM` the server flips `/health` to 503, waits
   two seconds for the load balancer, stops the job poller (waiting for the
-  in-flight tick), closes the listener and exits.
+  in-flight tick), closes the listener and exits. A second `SIGTERM` or
+  `SIGINT` during that drain exits at once.
 - **Scaling**: one replica. The poller, the SQLite file and in-memory rate
   limits all assume a single process. Need more? That is what the Workers
   target is for.

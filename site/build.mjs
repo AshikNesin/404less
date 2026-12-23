@@ -9,6 +9,7 @@ import path from "node:path";
 
 const ROOT = path.resolve(new URL(".", import.meta.url).pathname);
 const OUT = path.resolve(ROOT, "..", "dist", "client");
+// oxlint-disable-next-line repo/no-raw-env -- standalone script: no app env is loaded
 const SITE_URL = (process.env.SITE_URL ?? "https://404less.com").replace(/\/$/, "");
 
 const layout = fs.readFileSync(path.join(ROOT, "layout.html"), "utf8");

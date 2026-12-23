@@ -19,7 +19,7 @@ export function SegmentedTabs<T extends string>({
     <Tabs
       value={value}
       onValueChange={(v) => onChange(v as T)}
-      className={cn("max-w-full overflow-x-auto [scrollbar-width:none]", className)}
+      className={cn("max-w-full overflow-x-auto scrollbar-hide", className)}
     >
       <TabsList>
         {items.map((it) => (

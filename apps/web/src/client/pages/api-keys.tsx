@@ -49,13 +49,13 @@ export function ApiKeysPage() {
     },
     onError: (e: Error) => toast("error", e.message),
   });
-  // first visit with no keys: make one so the agent prompt below is immediately usable
-  const autoCreated = useRef(false);
+  // first visit with no keys: make one so the agent prompt below is immediately usable.
+  // Only the first load decides, so revoking the last key doesn't bring a new one.
+  const firstLoad = useRef(true);
   useEffect(() => {
-    if (teamId && keys.data && keys.data.keys.length === 0 && !secret && !autoCreated.current) {
-      autoCreated.current = true;
-      create.mutate();
-    }
+    if (!teamId || !keys.data || !firstLoad.current) return;
+    firstLoad.current = false;
+    if (keys.data.keys.length === 0) create.mutate();
   }, [teamId, keys.data]);
   const list = keys.data?.keys ?? [];
 

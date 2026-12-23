@@ -114,6 +114,7 @@ test("sitemap import says why a sitemap could not be read", async () => {
 
 test("a crawl fetches each page and checks each link once, and counts unique URLs", async () => {
   const restore = stub();
+  await drainCrawl(); // the sitemap import's own tick, which reads the new pages' titles
   fetched = [];
   try {
     const start = await SELF.fetch(`http://localhost/api/v1/sites/${siteId}/crawl`, {

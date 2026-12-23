@@ -1,7 +1,6 @@
 // Integration tests running INSIDE workerd against the real Worker + real D1
 // (Miniflare's local SQLite: no Cloudflare account, no deploy, no edge network).
 import { SELF } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { beforeAll, expect, test } from "vitest";
 
 let cookie = "";
@@ -29,7 +28,7 @@ test("magic-link flow issues session cookie; token is single-use", async () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: "single@example.com" }),
   });
-  const { devLink } = await r1.json();
+  const { devLink } = (await r1.json()) as { devLink: string };
   const first = await SELF.fetch(devLink, { redirect: "manual" });
   expect(first.status).toBe(302);
   const replay = await SELF.fetch(devLink, { redirect: "manual" });

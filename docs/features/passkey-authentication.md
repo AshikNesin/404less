@@ -17,25 +17,33 @@ platform authenticator (`authenticatorAttachment: "platform"` in
 `webauthn.utils.ts`), so browsers steer users to the device's built-in one;
 remove that line to let users register hardware security keys.
 
-**Login** (public): `POST /login/options` (an optional `email` narrows
-`allowCredentials` to that user's passkeys; the shell sends none, so the
-browser offers any passkey it holds for the site) → the browser signs the
-challenge → `POST /login/verify` verifies the signature and counter, updates
-`lastUsedAt`, sets the `token` cookie and returns `{ token, user }` like
-password login.
+**Login** (public): `POST /login/options` → the browser signs the challenge →
+`POST /login/verify` verifies the signature and counter, updates
+`lastUsedAt`, and signs in through `startSession` like password login: the
+`token` cookie and `{ token, user }`, with `user` the same `SessionUser`
+(`{ id, email, name, isAdmin }`).
+
+The options carry an empty `allowCredentials` for every caller, so the
+browser offers any discoverable passkey it holds for the site. The route
+accepts an optional `email` and ignores it. It used to narrow
+`allowCredentials` to that user's passkeys, which told an unauthenticated
+caller whether an email belonged to an account that uses passkeys, and handed
+out that account's credential IDs.
 
 Challenges live in the `kv` table (`passkey:challenge:` namespace) with a
-five-minute TTL and are consumed on first use, so they survive restarts and
-work across Workers isolates. A user can register any number of passkeys; the
-last one cannot be deleted.
+five-minute TTL and are consumed on first use with `kv.take` (one
+`DELETE … RETURNING`, so two concurrent verifications of one challenge cannot
+both pass). They survive restarts and work across Workers isolates. A user can
+register any number of passkeys; the last one cannot be deleted.
 
 ## Configuration
 
 The relying party comes from `RP_NAME`, `RP_ID` and `ORIGIN` through
 `config.passkey`; defaults are in the [setup guide](../setup-guide.md).
-`RP_ID` is the bare domain (no scheme or port) and `ORIGIN` the full origin
-the browser shows (`https://your-domain`); production refuses to boot without
-both. Under portless set `RP_ID=groot.localhost` and
+`ORIGIN` is the full origin the browser shows (`https://your-domain`) and
+production refuses to boot without it. `RP_ID`, the bare domain (no scheme or
+port), defaults to `ORIGIN`'s hostname; set it only to share passkeys with a
+parent domain. Under `pnpm dev:portless` set `RP_ID=groot.localhost` and
 `ORIGIN=https://groot.localhost` in `.env` (see
 [portless](../guides/portless-https.md)). On Cloudflare they are `vars` in
 `wrangler.jsonc`. WebAuthn needs HTTPS everywhere except `localhost`.

@@ -15,6 +15,7 @@
 // (CPU), and a wall-clock deadline. A tick that runs out stops between tasks;
 // the next tick carries on from the site's cursor. One tick runs at a time,
 // across isolates, through a lease row in kv. An idle tick only reads.
+import dayjs from "dayjs";
 import type { ScheduledController } from "@cloudflare/workers-types";
 import { and, asc, eq, exists, gt, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { kv } from "@groot/core/database";
@@ -337,7 +338,7 @@ async function finishRun(site: CrawlSiteRow): Promise<boolean> {
 /** Take the tick lease unless another tick holds an unexpired one. */
 async function claimLease(now: number, ms: number): Promise<string | null> {
   const token = JSON.stringify(crypto.randomUUID());
-  const expiresAt = new Date(now + ms);
+  const expiresAt = dayjs(now).add(ms, "millisecond").toDate();
   const rows = await db
     .insert(kv)
     .values({ key: LEASE_KEY, value: token, expiresAt })

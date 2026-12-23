@@ -105,6 +105,9 @@ test.describe("API & MCP", () => {
     await expect(page.getByText(/^Revoked /)).toBeVisible();
     await expect(page.getByText("No API keys")).toBeVisible();
     expect((await callMcp(secret)).status()).toBe(401);
+    // revoking the last key leaves none: no new one is made in its place
+    await expect(page.getByText("Copy this key now")).toHaveCount(0);
+    await expect(page.getByText("No API keys")).toBeVisible();
   });
 });
 

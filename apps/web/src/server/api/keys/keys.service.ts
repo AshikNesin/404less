@@ -5,14 +5,6 @@ import { newApiToken, sha256Hex } from "../../lib/auth";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { apiKeys, changes, db } from "../../db";
 
-export type ApiKeyRow = {
-  id: string;
-  team_id: string;
-  key_hash: string;
-  prefix: string;
-  created_at: number;
-};
-
 export async function listKeys(env: Env, teamId: string) {
   return db
     .select({

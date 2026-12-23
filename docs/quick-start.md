@@ -13,7 +13,7 @@ Get the app running, sign in, and add your first feature.
 | Files | Storage adapter: local disk on Node, R2 bucket on Workers                              |
 | AI    | Unified LLM API with Zod structured output (`@groot/ai`)                               |
 | Infra | JSON logger with request context, Sentry seam, rate limiting, health probes            |
-| UI    | Radix + Tailwind component kit, layout shell, API client                               |
+| UI    | Base UI + Tailwind component kit, layout shell, API client                             |
 
 ## 1. Install and run
 
@@ -28,14 +28,12 @@ the same port). Nothing to configure: every environment variable has a
 development default. Copy `.env.example` to `.env` only when you want to
 override something.
 
-The app is served at **`https://groot.localhost`** via portless, which must be
-installed globally (`https://groot.localhost:8888` when no portless proxy is
-already running; first run asks to trust a local certificate, see
-[Portless & HTTPS](./guides/portless-https.md)). Bypass its proxy with
-`PORTLESS=0 pnpm dev` → `http://localhost:3000`.
+The app is served at **`http://localhost:3000`**. If you want a named HTTPS
+URL such as `https://groot.localhost`, `pnpm dev:portless` runs it through
+portless instead (optional, see [Portless & HTTPS](./guides/portless-https.md)).
 
 Optional: `pnpm groot:setup` renames the app (package name, `app.name`,
-Worker name, `RP_NAME`) and offers to install portless.
+Worker name, `RP_NAME`).
 
 ## 2. Sign in
 
@@ -44,8 +42,7 @@ Email `demo@example.com`, password `demo@example.com` (from `scripts/seed.ts`).
 To create another user, call the admin endpoint with the development admin key:
 
 ```bash
-# http://localhost:3000 under PORTLESS=0
-curl -X POST https://groot.localhost/api/v1/auth/users \
+curl -X POST http://localhost:3000/api/v1/auth/users \
   -H "Content-Type: application/json" \
   -H "X-Admin-Auth-Key: dev-only-admin-key" \
   -d '{"email":"you@example.com","password":"a-long-password"}'
@@ -118,7 +115,7 @@ Every `pnpm` script is listed in
 
 - [ ] `NODE_ENV=production`
 - [ ] `JWT_SECRET_KEY` (≥ 32 chars) and `ADMIN_AUTH_KEY` set to random values — in production the server will not start without them
-- [ ] `RP_ID` and `ORIGIN` set to your public domain (also required in production; passkeys use them)
+- [ ] `ORIGIN` set to your public origin (required in production; passkeys use it, and `RP_ID` defaults to its hostname)
 - [ ] Node: a persistent volume at `/data` (the production default is `file:/data/prod.db`) or `DATABASE_URL` pointing at one, and one replica — or deploy to [Cloudflare Workers](./guides/deploy-cloudflare.md)
 - [ ] `CORS_ALLOWED_ORIGINS` set if the API is called from another origin
 - [ ] `SENTRY_DSN` (optional)

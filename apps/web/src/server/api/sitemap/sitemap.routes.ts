@@ -8,7 +8,8 @@ import { siteForUser } from "../sites/sites.service";
 import { refreshSuggestions } from "../links/links.service";
 import { siteOrigin } from "../crawl/crawl.service";
 import { INLINE_SLICE, crawlTick } from "../crawl/crawl.tick";
-import type { AppBindings, Env } from "../../types";
+import { jsonBody } from "../../lib/body";
+import type { AppBindings } from "../../types";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { batch, changes, db, knownUrls } from "../../db";
 import { waitUntil } from "../../lib/background";
@@ -22,9 +23,9 @@ sitemap.post("/sites/:id/import-sitemap", async (c) => {
   const site = await siteForUser(c.env, c.req.param("id"), c.get("userId"), c.get("bearerTeamId"));
   if ("error" in site) return c.json({ error: site.error }, site.status as 403 | 404);
 
-  const body = await c.req.json().catch(() => ({}));
+  const body = await jsonBody(c);
   const sitemapUrl =
-    (body?.sitemapUrl as string | undefined) ?? `${siteOrigin(site.site.domain)}/sitemap.xml`;
+    (body.sitemapUrl as string | undefined) ?? `${siteOrigin(site.site.domain)}/sitemap.xml`;
   const parsedInput = isValidHttpUrl(sitemapUrl);
   if (!parsedInput) return c.json({ error: "invalid sitemap url" }, 400);
 

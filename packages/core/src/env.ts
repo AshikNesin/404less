@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PRIVATE_NETWORKS, proxyEntryProblem } from "./utils/client-address";
 
 /**
  * Environment variables, validated once at boot.
@@ -41,27 +42,64 @@ export const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   JWT_SECRET_KEY: z.string().min(32, "must be at least 32 characters").optional(),
   ADMIN_AUTH_KEY: z.string().min(1).optional(),
-  /** Passkey relying party. Must match the public domain in production. */
+  /** Passkey relying party. */
   RP_NAME: z.string().default("Groot"),
-  RP_ID: z.string().default("localhost"),
+  /** The passkey domain. Default: `ORIGIN`'s hostname; set it to share passkeys with a parent domain. */
+  RP_ID: z.string().optional(),
   ORIGIN: z.url().default("http://localhost:3000"),
   /** Comma-separated list. Empty allows the requesting origin. */
   CORS_ALLOWED_ORIGINS: z.string().default(""),
+  /**
+   * Comma-separated proxies whose `X-Forwarded-For` names the client: IPv4
+   * or IPv6 addresses or ranges (`10.0.0.0/8`, `fd00::/8`). Unset trusts
+   * `PRIVATE_NETWORKS` (loopback and private ranges); `none` trusts no proxy,
+   * so the client is always the socket peer.
+   */
+  TRUSTED_PROXIES: z
+    .string()
+    .optional()
+    .transform((list): string[] => {
+      if (list === undefined) return [...PRIVATE_NETWORKS];
+      if (list.trim().toLowerCase() === "none") return [];
+      return list
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+    })
+    .superRefine((entries, ctx) => {
+      for (const entry of entries) {
+        const message = proxyEntryProblem(entry);
+        if (message !== undefined) ctx.addIssue({ code: "custom", message });
+      }
+    }),
   LOG_LEVEL: z.enum(LOG_LEVELS).optional(),
   /** Error reporting; surfaced as `config.sentry`, which both entries read. */
   SENTRY_DSN: z.string().optional(),
   /** Must match the release source maps were uploaded under. The Node bundle bakes in its build's release as the default. */
   SENTRY_RELEASE: z.string().optional(),
   /**
-   * Cloudflare AI Gateway and the default model, for app code that builds an
-   * `@groot/ai` client (`new AI({ ..., apiKey: env.CLOUDFLARE_API_KEY })`).
-   * `@groot/ai` does not read these; given no `apiKey`, its provider SDKs
-   * fall back to their own variables (`OPENAI_API_KEY`, ...) in `process.env`.
+   * The AI gateway and default model, for app code that builds an `@groot/ai`
+   * client (`new AI({ account: gatewayAccount(env), model })`). tiny-ai-gateway
+   * is used when its URL is set, and its key is optional; Cloudflare AI Gateway
+   * needs all three of its values. `@groot/ai` reads no variable by itself.
    */
+  TINY_AIGW_BASE_URL: z.string().optional(),
+  TINY_AIGW_API_KEY: z.string().optional(),
   CLOUDFLARE_API_KEY: z.string().optional(),
   CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
   CLOUDFLARE_GATEWAY_ID: z.string().optional(),
   DEFAULT_MODEL: z.string().optional(),
+  /**
+   * OpenTelemetry log export (Node only, `@groot/core/logger/otlp`): an
+   * endpoint turns it on. Only the standard `OTEL_*` names are read; the
+   * exporter itself also reads `OTEL_EXPORTER_OTLP_(LOGS_)HEADERS`,
+   * `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES`.
+   */
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: z.string().optional(),
+  OTEL_EXPORTER_OTLP_PROTOCOL: z.string().optional(),
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: z.string().optional(),
+  OTEL_LOGS_EXPORTER: z.string().optional(),
   /** Pushover push notifications (`@groot/core/notification`); both unset turns them off. */
   PUSHOVER_USER_KEY: z.string().optional(),
   PUSHOVER_API_TOKEN: z.string().optional(),
@@ -69,10 +107,20 @@ export const envSchema = z.object({
 
 type ParsedEnv = z.infer<typeof envSchema>;
 
-export type Env = Omit<ParsedEnv, "DATABASE_URL" | "JWT_SECRET_KEY" | "ADMIN_AUTH_KEY"> & {
+export type Env = Omit<
+  ParsedEnv,
+  "DATABASE_URL" | "JWT_SECRET_KEY" | "ADMIN_AUTH_KEY" | "RP_ID"
+> & {
   DATABASE_URL: string;
+  RP_ID: string;
   JWT_SECRET_KEY: string;
   ADMIN_AUTH_KEY: string;
+  /**
+   * `NODE_ENV` was set to `development` by the operator. It is false when the
+   * variable is unset, even though `NODE_ENV` then defaults to development:
+   * what a deployment forgot to set is not a request for developer output.
+   */
+  isDevelopment: boolean;
 };
 
 export type EnvSource = Record<string, string | undefined>;
@@ -110,14 +158,22 @@ export function parseEnv(source: EnvSource): Env {
     DATABASE_URL: parsed.DATABASE_URL ?? defaultDatabaseUrl(parsed.NODE_ENV),
     JWT_SECRET_KEY: secret("JWT_SECRET_KEY"),
     ADMIN_AUTH_KEY: secret("ADMIN_AUTH_KEY"),
+    RP_ID: parsed.RP_ID ?? new URL(parsed.ORIGIN).hostname,
+    isDevelopment: cleaned.NODE_ENV === "development",
   };
 
   if (isProduction) {
     if (!cleaned.ORIGIN) missing.push("ORIGIN");
-    if (!cleaned.RP_ID) missing.push("RP_ID");
     if (missing.length > 0) {
       throw new Error(
         `Missing required environment variables in production: ${missing.join(", ")}`,
+      );
+    }
+    // The admin key is the only guard on user management and can be guessed
+    // online, so it gets the same floor as the JWT secret it sits beside.
+    if (env.ADMIN_AUTH_KEY.length < 32) {
+      throw new Error(
+        "Invalid environment variables:\n  ADMIN_AUTH_KEY: must be at least 32 characters",
       );
     }
   }

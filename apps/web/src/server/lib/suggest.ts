@@ -80,17 +80,6 @@ function scorePaths(pa: string, ta: Set<string>, pb: string, tb: Set<string>): n
   return 0.5 * jaccard(ta, tb) + 0.5 * norm;
 }
 
-export function scoreUrl(brokenUrl: string, candidateUrl: string): number {
-  let bu: URL, cu: URL;
-  try {
-    bu = new URL(brokenUrl);
-    cu = new URL(candidateUrl);
-  } catch {
-    return 0;
-  }
-  return scorePaths(cleanPath(bu), pathTokens(bu.pathname), cleanPath(cu), pathTokens(cu.pathname));
-}
-
 export function prepareKnown(known: { url: string; title: string | null }[]): PreparedKnown {
   // a title three or more pages share (an SPA shell, a CMS default) says nothing about the page
   const uses = new Map<string, number>();
@@ -161,7 +150,7 @@ export function rankSuggestions(
 }
 
 /** Glob-ish pattern -> RegExp. Supports only `*` (any run of chars). Anchored. */
-export function globToRegex(pattern: string): RegExp | null {
+function globToRegex(pattern: string): RegExp | null {
   if (!pattern || pattern.length > 200) return null;
   const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
   try {

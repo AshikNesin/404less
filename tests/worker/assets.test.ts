@@ -25,9 +25,9 @@ const ASSETS = {
 
 async function get(path: string, headers: Record<string, string> = {}) {
   const res = await worker.fetch(
-    new Request(`http://localhost${path}`, { headers }),
+    new Request(`http://localhost${path}`, { headers }) as never,
     { ...env, ASSETS } as never,
-    createExecutionContext(),
+    createExecutionContext() as never,
   );
   return { status: res.status, body: await res.text() };
 }
@@ -55,9 +55,9 @@ test("the 404 page keeps its body for a browser that cached it", async () => {
 
 test("a trailing slash on a page redirects to the page", async () => {
   const res = await worker.fetch(
-    new Request("http://localhost/embed/"),
+    new Request("http://localhost/embed/") as never,
     { ...env, ASSETS } as never,
-    createExecutionContext(),
+    createExecutionContext() as never,
   );
   expect(res.status).toBe(301);
   expect(res.headers.get("Location")).toBe("/embed");

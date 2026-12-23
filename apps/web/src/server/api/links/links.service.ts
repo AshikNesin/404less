@@ -32,10 +32,10 @@ import {
 } from "../../db";
 
 export type LinkStatus = "open" | "resolved" | "ignored";
-export type LinkSource = "visitor" | "crawler" | "both";
+type LinkSource = "visitor" | "crawler" | "both";
 export const LINK_STATUSES: readonly LinkStatus[] = ["open", "resolved", "ignored"];
 
-export type BrokenLinkRow = {
+type BrokenLinkRow = {
   id: string;
   website_id: string;
   url: string;
@@ -55,7 +55,7 @@ export type BrokenLinkRow = {
   anchor: string | null;
 };
 
-export type ListRow = BrokenLinkRow & { source_pages: number };
+type ListRow = BrokenLinkRow & { source_pages: number };
 
 export type ListQuery = {
   status: LinkStatus | "all";

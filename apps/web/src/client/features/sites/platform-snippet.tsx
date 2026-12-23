@@ -10,11 +10,7 @@ type Platform = "html" | "next" | "wordpress" | "astro" | "agent";
 const inline = "text-code rounded bg-foreground/[0.05] px-1";
 
 /** The snippet to paste for a platform. `agent` has no snippet of its own (see agentPrompt). */
-export function snippetFor(
-  siteKey: string,
-  platform: string,
-  origin = window.location.origin,
-): string {
+function snippetFor(siteKey: string, platform: string, origin = window.location.origin): string {
   if (platform === "next") {
     return [
       "// app/not-found.js (App Router)",
@@ -35,11 +31,7 @@ export function snippetFor(
 }
 
 /** A prompt that hands the whole install to an agent: site, snippet, verification. */
-export function agentPrompt(
-  siteKey: string,
-  domain: string,
-  origin = window.location.origin,
-): string {
+function agentPrompt(siteKey: string, domain: string, origin = window.location.origin): string {
   return [
     `Install the 404less broken-link tracker on https://${domain}.`,
     "",

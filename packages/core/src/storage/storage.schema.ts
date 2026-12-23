@@ -10,8 +10,11 @@ export interface FileInfo {
   key: string;
   name: string;
   size: number;
-  /** ISO string (JSON has no `Date`). */
-  lastModified: string;
+  /**
+   * ISO string (JSON has no `Date`), or `null` when unknown: folders are key
+   * prefixes with no mtime, and an adapter may omit a file's.
+   */
+  lastModified: string | null;
   isDirectory: boolean;
 }
 
@@ -28,6 +31,16 @@ const isSegment = (segment: string) =>
   segment !== "" && segment !== "." && segment !== ".." && !segment.includes("\\");
 
 const isKey = (path: string) => path.split("/").every(isSegment);
+
+/**
+ * Content a browser would run script for when it renders a document of this
+ * type (HTML, SVG, XML with a stylesheet, JavaScript). The download route
+ * serves these as attachments, and the client must not re-serve their bytes
+ * as a same-origin document, so both ask here rather than each keeping a list.
+ */
+export function isActiveContentType(contentType: string): boolean {
+  return /html|svg|xml|javascript/i.test(contentType);
+}
 
 /** An uploaded file's name: exactly one key segment (no `/`, `.`, `..` or `\\`). */
 const isFileName = (name: string) => !name.includes("/") && isSegment(name);
@@ -76,6 +89,11 @@ export const deleteFilesSchema = z.object({
 
 export const createFolderSchema = z.object({
   folderPath: requiredFolderPathSchema,
+});
+
+/** `folderPath` may be omitted (or `""`) to download the whole bucket. */
+export const downloadFolderSchema = z.object({
+  folderPath: folderPathSchema.default(""),
 });
 
 export const deleteFolderSchema = z.object({

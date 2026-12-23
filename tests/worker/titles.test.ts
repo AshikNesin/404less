@@ -34,7 +34,7 @@ beforeAll(async () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: "titles@example.com" }),
   });
-  const { devLink } = await r.json();
+  const { devLink } = (await r.json()) as { devLink: string };
   const v = await SELF.fetch(devLink, { redirect: "manual" });
   cookie = (v.headers.get("set-cookie") ?? "").split(";")[0];
   const h = { "Content-Type": "application/json", cookie };
@@ -240,7 +240,7 @@ test("sitemap import stores no guessed titles, keeps crawled ones, and starts re
         body: "{}",
       }) as never,
       env as never,
-      ctx,
+      ctx as never,
     );
     expect(await r.json()).toMatchObject({ imported: 2, inserted: 1 });
     await waitOnExecutionContext(ctx); // the tick it started after responding

@@ -13,7 +13,7 @@ beforeAll(async () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: "m3@example.com" }),
   });
-  const { devLink } = await r.json();
+  const { devLink } = (await r.json()) as { devLink: string };
   const v = await SELF.fetch(devLink, { redirect: "manual" });
   cookie = (v.headers.get("set-cookie") ?? "").split(";")[0];
   const h = { "Content-Type": "application/json", cookie };
@@ -149,7 +149,6 @@ test("notify settings: toggle + digest window validation", async () => {
 });
 
 test("CSV export: raw + grouped", async () => {
-  const h = { "Content-Type": "application/json", cookie };
   await SELF.fetch("http://localhost/api/track", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

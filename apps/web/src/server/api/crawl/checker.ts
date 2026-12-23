@@ -33,7 +33,7 @@ function get(url: string): Promise<Response> {
 async function drain(res: Response): Promise<void> {
   if (!res.body) return;
   const reader = res.body.getReader();
-  for (let read = 0; read < 64 * 1024; ) {
+  for (let read = 0; read < 64 * 1024;) {
     const { done, value } = await reader.read();
     if (done) return;
     read += value.byteLength;

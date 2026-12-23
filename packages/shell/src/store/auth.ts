@@ -2,28 +2,46 @@ import { create } from "zustand";
 import { startAuthentication } from "@simplewebauthn/browser";
 import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import { ApiError, apiClient } from "@groot/shell/lib/api";
+import { describeError } from "@groot/shell/lib/feedback";
 import type { SessionUser } from "@groot/core/auth/auth.schema";
 
 /** The signed-in user, as `/auth/me` and both sign-in routes return it.
  *  Defined once in `@groot/core` (type-only import, erased at build). */
 export type { SessionUser };
 
+/**
+ * The client session as one value: not yet known (the first `checkAuth()` has
+ * not settled), signed out, or signed in as `user`. Read it with
+ * `selectAuthStatus`; the store's fields are its storage.
+ */
+export type AuthStatus =
+  | { status: "unknown" }
+  | { status: "signedOut" }
+  | { status: "signedIn"; user: SessionUser };
+
 interface AuthState {
   user: SessionUser | null;
+  /** Always `user !== null`; prefer `selectAuthStatus`. */
   isAuthenticated: boolean;
   /** False until the first `checkAuth()` settles. */
   hasCheckedAuth: boolean;
-  /**
-   * Bumped on every sign-in and sign-out. A request that records it when sent
-   * can tell whether its 401 belongs to the current session.
-   */
+  /** Bumped on every sign-in and sign-out. */
   generation: number;
 
   /** Sign in with email and password. Word a rejection with `loginErrorDescription`. */
   login: (email: string, password: string) => Promise<SessionUser>;
+  /**
+   * First-run setup: create the first account and sign in as it. The server
+   * refuses (403) once any account exists.
+   */
+  setup: (values: { email: string; password: string; name?: string }) => Promise<SessionUser>;
   /** Sign in with a passkey (WebAuthn). Word a rejection with `loginErrorDescription`. */
   loginWithPasskey: () => Promise<SessionUser>;
-  /** Clear the server cookie and the local session. Never rejects. */
+  /**
+   * Clear the server cookie and the local session. The local session always
+   * ends; rejects when the server call failed for a reason other than a 4xx
+   * (offline, 5xx), since the server session may still be active.
+   */
   logout: () => Promise<void>;
   /** Resolve the session from the cookie on app load. */
   checkAuth: () => Promise<void>;
@@ -32,25 +50,13 @@ interface AuthState {
 }
 
 /**
- * The wording a person sees when sign-in fails. A 401 is always "wrong
- * credentials" for the person typing; a `TypeError` from `fetch` means the
- * request never reached the server.
+ * The wording a person sees when sign-in fails: `describeError`
+ * (`@groot/shell/lib/feedback`), except that a 401 always means "wrong
+ * credentials" for the person typing.
  */
 export function loginErrorDescription(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    return error.status === 401 ? "Invalid email or password." : error.message || fallback;
-  }
-  if (error instanceof TypeError) {
-    return "Could not reach the server. Check your connection and try again.";
-  }
-  if (error instanceof Error && error.name === "NotAllowedError") {
-    return "Passkey sign-in was cancelled or not allowed. Please try again.";
-  }
-  if (error instanceof Error && error.name === "NotSupportedError") {
-    return "Passkeys are not supported in this browser.";
-  }
-  if (error instanceof Error && error.message) return error.message;
-  return fallback;
+  if (error instanceof ApiError && error.status === 401) return "Invalid email or password.";
+  return describeError(error, fallback);
 }
 
 async function passkeySignIn(): Promise<SessionUser> {
@@ -74,29 +80,45 @@ async function passkeySignIn(): Promise<SessionUser> {
   }
 }
 
+/** The session as one tagged value, derived from `user` and `hasCheckedAuth`. */
+export function selectAuthStatus(state: Pick<AuthState, "user" | "hasCheckedAuth">): AuthStatus {
+  if (state.user) return { status: "signedIn", user: state.user };
+  return state.hasCheckedAuth ? { status: "signedOut" } : { status: "unknown" };
+}
+
 /** When `generation` last changed (`performance.now()`), for the 401 hook below. */
 let generationChangedAt = 0;
 
 /**
- * The client session: who is signed in, how they sign in and out, and what a
- * 401 means. The server keeps the session in an HttpOnly cookie, so this
- * holds only the user.
+ * The client session: who is signed in, how they sign in and out, and what
+ * the session guard's 401 means. The server keeps the session in an HttpOnly
+ * cookie, so this holds only the user.
  */
-export const useAuthStore = create<AuthState>((set) => {
+/** The `/auth/me` check in flight, shared by callers of the same generation. */
+let checking: { generation: number; done: Promise<void> } | undefined;
+
+export const useAuthStore = create<AuthState>((set, get) => {
+  /**
+   * The one transition: every sign-in and sign-out lands here, so `user`,
+   * `isAuthenticated` and `generation` always move together, and once a
+   * session is known (either way) the state is no longer `unknown`.
+   */
   const change = (user: SessionUser | null) => {
     generationChangedAt = performance.now();
-    set((s) => ({ user, isAuthenticated: user !== null, generation: s.generation + 1 }));
+    set((s) => ({
+      user,
+      isAuthenticated: user !== null,
+      hasCheckedAuth: true,
+      generation: s.generation + 1,
+    }));
   };
 
+  // A failed sign-in changes nothing: the server kept whatever session it had,
+  // so a signed-in user stays signed in.
   const signIn = async (run: () => Promise<SessionUser>) => {
-    try {
-      const user = await run();
-      change(user);
-      return user;
-    } catch (error) {
-      set({ user: null, isAuthenticated: false });
-      throw error;
-    }
+    const user = await run();
+    change(user);
+    return user;
   };
 
   return {
@@ -114,37 +136,57 @@ export const useAuthStore = create<AuthState>((set) => {
         return user;
       }),
 
+    setup: (values) =>
+      signIn(async () => {
+        const { user } = await apiClient.post<{ user: SessionUser }>("/auth/setup", values);
+        return user;
+      }),
+
     loginWithPasskey: () => signIn(passkeySignIn),
 
     logout: async () => {
       try {
         await apiClient.post("/auth/logout");
-      } catch {
-        // An expired cookie answers 401; the local session ends either way.
+      } catch (error) {
+        // The local session ends either way. A 4xx (an expired cookie answers
+        // 401) means there is no server session left; anything else may have
+        // left it active, so the caller reports it.
+        change(null);
+        if (!(error instanceof ApiError) || error.status >= 500) throw error;
+        return;
       }
       change(null);
     },
 
-    checkAuth: async () => {
-      let user: SessionUser | null = null;
-      try {
-        user = await apiClient.get<SessionUser>("/auth/me");
-      } catch {
-        // No session cookie, or an expired one.
-      }
-      change(user);
-      set({ hasCheckedAuth: true });
+    checkAuth: () => {
+      const startedAt = get().generation;
+      // Callers that check while a check of the same generation is in flight
+      // (the route guard and a page mounting together) share its request.
+      if (checking?.generation === startedAt) return checking.done;
+      const done = (async () => {
+        let user: SessionUser | null = null;
+        try {
+          user = await apiClient.get<SessionUser>("/auth/me");
+        } catch {
+          // No session cookie, or an expired one.
+        }
+        // A sign-in or sign-out while the check ran is newer than its answer.
+        if (get().generation !== startedAt) return;
+        change(user);
+      })();
+      checking = { generation: startedAt, done };
+      void done.finally(() => {
+        if (checking?.done === done) checking = undefined;
+      });
+      return done;
     },
 
     clearAuth: () => change(null),
   };
 });
 
-// A 401 mid-session means the cookie expired: drop the user so
-// <ProtectedRoute> sends them to /login. A 401 for a request sent before the
-// last sign-in or sign-out belongs to an earlier session and is ignored.
 apiClient.onUnauthorized(({ sentAt }) => {
-  if (useAuthStore.getState().isAuthenticated && sentAt >= generationChangedAt) {
+  if (useAuthStore.getState().user !== null && sentAt >= generationChangedAt) {
     useAuthStore.getState().clearAuth();
   }
 });

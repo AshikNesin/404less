@@ -39,7 +39,7 @@ export const linkQuery = (siteId: string, linkId: string) =>
     queryFn: () => api<LinkDetail>(`/api/v1/sites/${siteId}/links/${linkId}`),
   });
 
-export function useInvalidateLinks(siteId: string) {
+function useInvalidateLinks(siteId: string) {
   const qc = useQueryClient();
   return () => {
     void qc.invalidateQueries({ queryKey: ["links", siteId] });

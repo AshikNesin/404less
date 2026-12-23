@@ -22,6 +22,11 @@ export class ApiError extends Error {
   readonly code: string;
   readonly details?: unknown;
   readonly url: string;
+  /**
+   * True when `message` came from the server's error envelope; false when it
+   * is the client's fallback (the HTTP status line), which says little.
+   */
+  readonly fromServer: boolean;
 
   constructor(init: {
     status: number;
@@ -29,6 +34,7 @@ export class ApiError extends Error {
     message: string;
     details?: unknown;
     url: string;
+    fromServer?: boolean;
   }) {
     super(init.message);
     this.name = "ApiError";
@@ -36,20 +42,43 @@ export class ApiError extends Error {
     this.code = init.code;
     this.details = init.details;
     this.url = init.url;
+    this.fromServer = init.fromServer ?? false;
   }
 }
 
-/** A 401 response, with when its request was sent (a `performance.now()` timestamp). */
+/**
+ * The request never reached the server: `fetch` itself rejected (offline, DNS,
+ * CORS, a dropped connection). Extends `TypeError`, which is what `fetch`
+ * throws, so `instanceof TypeError` checks keep working.
+ */
+export class NetworkError extends TypeError {
+  readonly url: string;
+
+  constructor(url: string, options?: { cause?: unknown }) {
+    super(`Could not reach ${url}`, options);
+    this.name = "NetworkError";
+    this.url = url;
+  }
+}
+
+/**
+ * A 401 from the session guard (`SESSION_INVALID`), with when its request was
+ * sent (a `performance.now()` timestamp).
+ */
 export interface UnauthorizedEvent {
   path: string;
   sentAt: number;
 }
 
+/** `ErrorCode.SESSION_INVALID` in `@groot/core/errors`, the session guard's 401 code. */
+const SESSION_INVALID = "SESSION_INVALID";
+
 type Params = Record<string, unknown>;
 
 const BASE_URL = "/api/v1";
 
-function buildUrl(path: string, params?: Params): string {
+/** `/api/v1` + `path`, with the defined `params` as its query string. */
+export function buildUrl(path: string, params?: Params): string {
   const url = /^https?:/.test(path) ? path : `${BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`;
   if (!params) return url;
   const search = new URLSearchParams();
@@ -64,13 +93,39 @@ function buildUrl(path: string, params?: Params): string {
  * API client: the single surface for backend calls, on plain `fetch`. Unwraps
  * the `{ success, data }` envelope and throws an `ApiError` on failure so
  * callers get typed values directly. The session cookie travels with every
- * request; what a 401 means is up to whoever subscribes to `onUnauthorized`
- * (the session store in `@groot/shell/store/auth`).
+ * request.
  */
+/** Per-request extras every verb accepts. */
+export interface ExtraOptions {
+  /** Headers added to the request (a step-up token, an idempotency key). */
+  headers?: Record<string, string>;
+}
+
+export interface RequestOptions extends ExtraOptions {
+  params?: Params;
+  body?: unknown;
+  /** The endpoint may answer with no data; return `undefined` instead of throwing. */
+  emptyOk?: boolean;
+}
+
+async function readEnvelope<T>(response: Response): Promise<ApiResponse<T> | undefined> {
+  const text = await response.text();
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text) as ApiResponse<T>;
+  } catch {
+    return undefined;
+  }
+}
+
 class ApiClient {
   private readonly unauthorizedHandlers = new Set<(event: UnauthorizedEvent) => void>();
 
-  /** Run `handler` on every 401 response. Returns an unsubscribe function. */
+  /**
+   * Run `handler` when the session guard rejects a request (a 401 coded
+   * `SESSION_INVALID`). Any other 401, such as a wrong password, only throws.
+   * Returns an unsubscribe function.
+   */
   onUnauthorized(handler: (event: UnauthorizedEvent) => void): () => void {
     this.unauthorizedHandlers.add(handler);
     return () => {
@@ -81,9 +136,9 @@ class ApiClient {
   private async send(
     method: string,
     path: string,
-    options: { params?: Params; body?: unknown } = {},
+    options: RequestOptions = {},
   ): Promise<Response> {
-    const headers = new Headers({ accept: "application/json" });
+    const headers = new Headers({ accept: "application/json", ...options.headers });
     let body: BodyInit | undefined;
     if (options.body instanceof FormData) {
       body = options.body; // the browser sets multipart/form-data with the boundary
@@ -93,41 +148,39 @@ class ApiClient {
     }
 
     const sentAt = performance.now();
-    const response = await fetch(buildUrl(path, options.params), {
-      method,
-      headers,
-      body,
-      credentials: "include",
+    let response: Response;
+    try {
+      response = await fetch(buildUrl(path, options.params), {
+        method,
+        headers,
+        body,
+        credentials: "include",
+      });
+    } catch (error) {
+      // `fetch` rejects with a TypeError only when the request could not be made.
+      if (error instanceof TypeError) throw new NetworkError(path, { cause: error });
+      throw error;
+    }
+    if (response.ok) return response;
+    const parsed = await readEnvelope(response);
+    const error = new ApiError({
+      status: response.status,
+      code: parsed?.error?.code ?? `HTTP_${response.status}`,
+      message:
+        parsed?.error?.message ??
+        (response.statusText || `Request failed with status ${response.status}`),
+      details: parsed?.error?.details,
+      url: path,
+      fromServer: typeof parsed?.error?.message === "string",
     });
-    if (response.status === 401) {
+    if (error.code === SESSION_INVALID) {
       for (const handler of this.unauthorizedHandlers) handler({ path, sentAt });
     }
-    return response;
+    throw error;
   }
 
-  /** Parse the envelope; throw an `ApiError` for non-2xx responses. */
-  private async envelope<T>(response: Response, path: string): Promise<ApiResponse<T>> {
-    const text = await response.text();
-    let parsed: ApiResponse<T> | undefined;
-    if (text) {
-      try {
-        parsed = JSON.parse(text) as ApiResponse<T>;
-      } catch {
-        parsed = undefined;
-      }
-    }
-    if (!response.ok) {
-      throw new ApiError({
-        status: response.status,
-        code: parsed?.error?.code ?? `HTTP_${response.status}`,
-        message:
-          parsed?.error?.message ??
-          (response.statusText || `Request failed with status ${response.status}`),
-        details: parsed?.error?.details,
-        url: path,
-      });
-    }
-    return parsed ?? { success: true };
+  private async envelope<T>(response: Response): Promise<ApiResponse<T>> {
+    return (await readEnvelope<T>(response)) ?? { success: true };
   }
 
   private unwrap<T>(envelope: ApiResponse<T>, path: string): T {
@@ -142,31 +195,37 @@ class ApiClient {
     return envelope.data;
   }
 
-  private async call<T>(
-    method: string,
-    path: string,
-    options?: { params?: Params; body?: unknown },
-  ): Promise<T> {
-    return this.unwrap<T>(
-      await this.envelope<T>(await this.send(method, path, options), path),
-      path,
-    );
+  private async call<T>(method: string, path: string, options?: RequestOptions): Promise<T> {
+    return this.unwrap<T>(await this.envelope<T>(await this.send(method, path, options)), path);
   }
 
-  async get<T>(url: string, params?: Params): Promise<T> {
-    return this.call<T>("GET", url, { params });
+  /**
+   * Any verb with the full set of options: query params, a JSON (or
+   * FormData) body, extra headers such as a step-up token, and `emptyOk`
+   * for an endpoint that may answer with no data (as DELETE does), in which
+   * case the result is whatever data came back or `undefined`.
+   */
+  async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+    const verb = method.toUpperCase();
+    if (!options.emptyOk) return this.call<T>(verb, path, options);
+    const envelope = await this.envelope<T>(await this.send(verb, path, options));
+    return envelope.data as T;
   }
 
-  async post<T>(url: string, data?: unknown): Promise<T> {
-    return this.call<T>("POST", url, { body: data });
+  async get<T>(url: string, params?: Params, options?: ExtraOptions): Promise<T> {
+    return this.call<T>("GET", url, { ...options, params });
   }
 
-  async put<T>(url: string, data?: unknown): Promise<T> {
-    return this.call<T>("PUT", url, { body: data });
+  async post<T>(url: string, data?: unknown, options?: ExtraOptions): Promise<T> {
+    return this.call<T>("POST", url, { ...options, body: data });
   }
 
-  async patch<T>(url: string, data?: unknown): Promise<T> {
-    return this.call<T>("PATCH", url, { body: data });
+  async put<T>(url: string, data?: unknown, options?: ExtraOptions): Promise<T> {
+    return this.call<T>("PUT", url, { ...options, body: data });
+  }
+
+  async patch<T>(url: string, data?: unknown, options?: ExtraOptions): Promise<T> {
+    return this.call<T>("PATCH", url, { ...options, body: data });
   }
 
   /**
@@ -174,9 +233,8 @@ class ApiClient {
    * (204 No Content), so this does not throw on missing data — it returns
    * whatever data is present (typed by the caller) or `undefined`.
    */
-  async delete<T = unknown>(url: string, data?: unknown): Promise<T> {
-    const envelope = await this.envelope<T>(await this.send("DELETE", url, { body: data }), url);
-    return envelope.data as T;
+  async delete<T = unknown>(url: string, data?: unknown, options?: ExtraOptions): Promise<T> {
+    return this.request<T>("DELETE", url, { ...options, body: data, emptyOk: true });
   }
 
   /** Upload `FormData` — the browser sets the multipart Content-Type + boundary. */
@@ -187,7 +245,6 @@ class ApiClient {
   /** Download a binary file as a `Blob` (no envelope unwrapping). */
   async getBlob(url: string, params?: Params): Promise<Blob> {
     const response = await this.send("GET", url, { params });
-    if (!response.ok) await this.envelope(response, url); // throws with the server's message
     return response.blob();
   }
 }

@@ -2,8 +2,10 @@
  * Model capability detection for gateway-hosted models.
  *
  * Different providers behind a gateway accept different attachment types.
- * Gemini/Claude/GPT accept native document (PDF) parts; others (e.g. Kimi
- * behind ClinePass) accept images only, so PDFs must be rasterized first.
+ * Gemini and Claude accept native document (PDF) parts; others (e.g. Kimi
+ * behind ClinePass) accept images only, so PDFs must be rasterized first. GPT
+ * models are among those: OpenAI reads a PDF only as a `file` part, and pi-ai
+ * sends every attachment as an image, which OpenAI answers with a 400.
  *
  * Pure and dependency-free so it can be unit-tested without network calls.
  */
@@ -32,7 +34,7 @@ const DEFAULT_RULES: CapabilityRule[] = [
   { test: /claude|anthropic/i, capabilities: ALL_TRUE },
   // gpt-oss is text-only even under the openai/ prefix
   { test: /gpt-oss/i, capabilities: NONE },
-  { test: /gpt-4o|gpt-4\.1|gpt-5|openai\//i, capabilities: ALL_TRUE },
+  { test: /gpt-4o|gpt-4\.1|gpt-5|openai\//i, capabilities: IMAGES_ONLY },
   // Vision variants of the text-only families below (qwen*-vl, glm-*v): images, no documents
   { test: /qwen[\w.-]*-vl|glm-[\w.]*v\b/i, capabilities: IMAGES_ONLY },
   // Text-only open models (must precede the cline-pass catch-all below,
@@ -42,22 +44,25 @@ const DEFAULT_RULES: CapabilityRule[] = [
   { test: /cline-pass|clinepass|kimi/i, capabilities: IMAGES_ONLY },
 ];
 
+/** What the first matching rule says of a model id, or undefined when none matches. */
+export function matchCapabilityRule(
+  modelId: string,
+  extraRules: CapabilityRule[] = [],
+): ModelCapabilities | undefined {
+  return [...extraRules, ...DEFAULT_RULES].find((rule) => rule.test.test(modelId))?.capabilities;
+}
+
 /**
  * Look up what attachment types a model accepts, based on its model id.
  *
- * Unknown models default to image-only — the shape every OpenAI-compatible
+ * Unknown models default to image-only, the shape every OpenAI-compatible
  * endpoint accepts. `extraRules` are checked before the defaults.
  */
 export function getModelCapabilities(
   modelId: string,
   extraRules: CapabilityRule[] = [],
 ): ModelCapabilities {
-  for (const rule of [...extraRules, ...DEFAULT_RULES]) {
-    if (rule.test.test(modelId)) {
-      return rule.capabilities;
-    }
-  }
-  return IMAGES_ONLY;
+  return matchCapabilityRule(modelId, extraRules) ?? IMAGES_ONLY;
 }
 
 /**
@@ -96,4 +101,27 @@ export function maxReasoningEffort(modelId: string): ReasoningEffort | undefined
     }
   }
   return "high";
+}
+
+const EFFORT_ORDER: readonly ReasoningEffort[] = [
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+];
+
+/**
+ * The reasoning level to send to `modelId` for a requested one: the request
+ * capped at `maxReasoningEffort(modelId)`, or undefined when the model takes
+ * no effort control and the parameter must be left out.
+ */
+export function clampReasoningEffort(
+  modelId: string,
+  requested: ReasoningEffort,
+): ReasoningEffort | undefined {
+  const max = maxReasoningEffort(modelId);
+  if (max === undefined) return undefined;
+  return EFFORT_ORDER.indexOf(requested) > EFFORT_ORDER.indexOf(max) ? max : requested;
 }

@@ -6,11 +6,15 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 
 // Usage: BASE=http://127.0.0.1:8787 COOKIE="f404_session=…" SITE_ID=… SITE_KEY=… node capture.mjs
 //   (seed.sh prints the three values after seeding a local instance)
+// oxlint-disable-next-line repo/no-raw-env -- standalone script: no app env is loaded
 const BASE = process.env.BASE ?? "http://127.0.0.1:8787";
 const OUT = new URL("./assets/", import.meta.url).pathname;
 fs.mkdirSync(OUT, { recursive: true });
+// oxlint-disable-next-line repo/no-raw-env -- standalone script: no app env is loaded
 const cookie = (process.env.COOKIE ?? "").split("=");
+// oxlint-disable-next-line repo/no-raw-env -- standalone script: no app env is loaded
 const siteId = process.env.SITE_ID ?? "";
+// oxlint-disable-next-line repo/no-raw-env -- standalone script: no app env is loaded
 const siteKey = process.env.SITE_KEY ?? "";
 if (!cookie[1] || !siteId || !siteKey) {
   console.error("COOKIE, SITE_ID and SITE_KEY are required (see seed.sh)");

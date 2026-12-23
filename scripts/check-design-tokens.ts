@@ -29,14 +29,17 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+// fileURLToPath, not `.pathname`: a checkout path with spaces or non-ASCII
+// characters stays percent-encoded in `.pathname` and matches no file.
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 /**
  * Directories that ship client-side UI. Globs, so a new package or app is
  * scanned without editing this list.
  */
-const UI_ROOTS = ["packages/*/src", "apps/*/src/client"];
+const UI_ROOTS = ["packages/*/src", "packages/*/vendor", "apps/*/src/client"];
 const SRC_DIRS = [...new Set(UI_ROOTS.flatMap((root) => expandRoot(root)))].sort();
 
 /** Expand a root pattern (may contain one `*` segment) to existing dirs. */
@@ -85,6 +88,20 @@ const RULES: Rule[] = [
       "   Use a semantic class (text-foreground, text-destructive, bg-muted, …) instead.",
     // The token layer is the only place raw colors may appear.
     allow: [`${ROOT}packages/shell/src/index.css`],
+  },
+  {
+    name: "ring-alpha",
+    pattern: "\\bring-ring/\\d+",
+    message:
+      "Focus ring at partial opacity (ring-ring/NN), which falls under 3:1 contrast.\n" +
+      "   Use the solid token: focus-visible:ring-2 focus-visible:ring-ring.",
+  },
+  {
+    name: "loading-three-dots",
+    pattern: "Loading\\.\\.\\.",
+    message:
+      '"Loading..." with three dots.\n' +
+      '   Write "Loading…" (one ellipsis character), the one spelling every loading state uses.',
   },
   {
     name: "hand-rolled-card",
@@ -159,7 +176,7 @@ const RULES: Rule[] = [
       "transition-colors/transition-all (DLS rule: instant color hover).\n" +
       "   Color changes on hover must be immediate. Keep transitions for\n" +
       "   transforms; remove the color transition.",
-    allow: [`${ROOT}packages/ui/src/`],
+    allow: [`${ROOT}packages/ui/src/`, `${ROOT}packages/ui/vendor/`],
   },
   {
     name: "inline-mono-full-step",
