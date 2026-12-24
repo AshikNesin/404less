@@ -1,5 +1,9 @@
 # Documentation
 
+> **Looking for 404less?** Start with [`DESIGN.md`](./DESIGN.md) for how it
+> works and the [self-host guide](https://404less.com/self-host) to deploy it.
+> The rest of this folder documents groot, the boilerplate 404less is built on.
+
 groot is a minimal Hono + React + Drizzle boilerplate on SQLite that runs on
 Node or Cloudflare Workers. Start with the quick start, then read the guides
 and feature docs as you need them. The tech stack and workspace layout are in
